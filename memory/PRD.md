@@ -31,6 +31,40 @@ Build Milanam service marketplace with:
 ## What's Been Implemented (March 15, 2026)
 
 ### Latest Updates (March 15, 2026)
+
+#### Service Request & Quotation System (NEW)
+- **Enhanced Create Service Request Modal**:
+  - Service Type dropdown (Plumbing, Electrical, Carpentry, etc.)
+  - Urgency Level selector (Urgent/Normal/Flexible)
+  - Preferred Date and Time inputs
+  - GPS Location Capture button
+  - Photos upload for accurate quotes
+
+- **Associate/Business "Available Jobs" Tab**:
+  - Shows all active service requests in their city
+  - Displays service type, urgency, location, date/time, customer name
+  - "Send Quotation" button for each job
+
+- **Quotation Modal for Service Providers**:
+  - Site Visit Charge (auto-calculated based on distance):
+    - ₹50 within 5 KM
+    - ₹100 within 10 KM  
+    - ₹150 beyond 10 KM
+  - Dynamic Price Breakup (add custom items like Material, Labor, etc.)
+  - Final Estimate Range (Min/Max)
+  - Additional Notes field
+
+- **Customer "Quotations" Tab**:
+  - View all received quotations with detailed price breakup
+  - Accept/Reject quotation buttons
+  - See associate name, type, and pricing
+
+- **Post Status Flow**:
+  - `active` → Shows in Sub-Home (customers) / Available Jobs (associates)
+  - `quoted` → Shows in Followups (customers) / Quoted (associates)
+  - `scheduled` → Shows in Scheduled tab (both)
+
+#### Previous Updates
 - **File Upload UI (Demo)**: Added `FileUploadField` component for all document fields
   - Profile Photo (all users)
   - Shop Photo (Business)

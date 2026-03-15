@@ -625,22 +625,63 @@ const CreatePostModal = ({ onClose }) => {
     location: "",
     city: "",
     google_location: "",
+    captured_location: "",
     contact_name: user?.name || "",
     contact_phone: user?.phone || "",
+    service_type: "",
+    preferred_date: "",
+    preferred_time: "",
+    urgency: "normal",
   });
   const [loading, setLoading] = useState(false);
+  const [capturingLocation, setCapturingLocation] = useState(false);
+
+  const serviceTypes = [
+    "Plumbing", "Electrical", "Carpentry", "Painting", "AC Repair", 
+    "Deep Cleaning", "Pest Control", "Appliance Repair", "Masonry",
+    "Roofing", "Flooring", "Interior Design", "Other"
+  ];
+
+  const handleCaptureLocation = () => {
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser");
+      return;
+    }
+    setCapturingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          timestamp: new Date().toISOString()
+        };
+        setFormData({ ...formData, captured_location: JSON.stringify(coords) });
+        setCapturingLocation(false);
+      },
+      (err) => {
+        setCapturingLocation(false);
+        alert("Could not get your location. Please try again or enter manually.");
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.title || !formData.description || !formData.city) {
-      alert("Please fill in all required fields");
+    if (!formData.title || !formData.description || !formData.city || !formData.service_type) {
+      alert("Please fill in all required fields (Title, Description, City, Service Type)");
+      return;
+    }
+    if (!formData.preferred_date || !formData.preferred_time) {
+      alert("Please select your preferred date and time for the service");
       return;
     }
     
     setLoading(true);
     try {
       await axios.post(`${API}/posts?user_id=${user.id}`, formData);
-      alert("Post created successfully!");
+      alert("Service request posted successfully! Associates will send you quotations soon.");
       onClose();
     } catch (error) {
       console.error("Error creating post:", error);
@@ -656,17 +697,35 @@ const CreatePostModal = ({ onClose }) => {
     }
   };
 
+  const locationData = formData.captured_location ? JSON.parse(formData.captured_location) : null;
+
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" data-testid="create-post-modal">
       <div className="bg-gradient-to-br from-blue-50 to-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
-        <div className="sticky top-0 bg-blue-700 text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
-          <h2 className="text-xl font-bold">Create Post</h2>
+        <div className="sticky top-0 bg-blue-700 text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
+          <h2 className="text-xl font-bold">Create Service Request</h2>
           <button onClick={onClose} className="p-1 hover:bg-blue-600 rounded-full transition-colors" data-testid="close-create-post">
             <X className="w-6 h-6" />
           </button>
         </div>
         
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {/* Service Type */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Service Type *</label>
+            <select
+              value={formData.service_type}
+              onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
+              className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all bg-white"
+              data-testid="service-type-select"
+            >
+              <option value="">Select service type</option>
+              {serviceTypes.map(type => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </div>
+
           <CitySelect 
             value={formData.city} 
             onChange={(city) => setFormData({ ...formData, city })} 
@@ -674,7 +733,7 @@ const CreatePostModal = ({ onClose }) => {
           
           <input
             type="text"
-            placeholder="Title *"
+            placeholder="Title / Brief Summary *"
             value={formData.title}
             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
             className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500"
@@ -682,66 +741,169 @@ const CreatePostModal = ({ onClose }) => {
           />
           
           <textarea
-            placeholder="Description *"
+            placeholder="Describe the work needed in detail *"
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             rows={4}
             className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all resize-none placeholder:text-gray-500"
             data-testid="post-description-input"
           />
-          
-          <input
-            type="text"
-            placeholder="Location"
-            value={formData.location}
-            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-            className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500"
-            data-testid="post-location-input"
-          />
-          
-          <input
-            type="text"
-            placeholder="Google Maps Location URL"
-            value={formData.google_location}
-            onChange={(e) => setFormData({ ...formData, google_location: e.target.value })}
-            className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500"
-            data-testid="post-google-location-input"
-          />
-          
-          <input
-            type="text"
-            placeholder="Contact Name *"
-            value={formData.contact_name}
-            onChange={(e) => setFormData({ ...formData, contact_name: e.target.value })}
-            className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500"
-            data-testid="post-contact-name-input"
-          />
-          
-          <input
-            type="tel"
-            placeholder="Contact Phone"
-            value={formData.contact_phone}
-            onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
-            className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500"
-            data-testid="post-contact-phone-input"
-          />
+
+          {/* Urgency */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Urgency Level</label>
+            <div className="flex gap-2">
+              {[
+                { id: "urgent", label: "Urgent", color: "red" },
+                { id: "normal", label: "Normal", color: "blue" },
+                { id: "flexible", label: "Flexible", color: "green" }
+              ].map(opt => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFormData({ ...formData, urgency: opt.id })}
+                  className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    formData.urgency === opt.id
+                      ? opt.color === "red" ? "bg-red-500 text-white" 
+                        : opt.color === "blue" ? "bg-blue-500 text-white"
+                        : "bg-green-500 text-white"
+                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Preferred Date & Time */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Preferred Date *</label>
+              <input
+                type="date"
+                value={formData.preferred_date}
+                onChange={(e) => setFormData({ ...formData, preferred_date: e.target.value })}
+                min={new Date().toISOString().split('T')[0]}
+                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all"
+                data-testid="preferred-date-input"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Preferred Time *</label>
+              <select
+                value={formData.preferred_time}
+                onChange={(e) => setFormData({ ...formData, preferred_time: e.target.value })}
+                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all bg-white"
+                data-testid="preferred-time-select"
+              >
+                <option value="">Select time</option>
+                <option value="morning">Morning (8 AM - 12 PM)</option>
+                <option value="afternoon">Afternoon (12 PM - 4 PM)</option>
+                <option value="evening">Evening (4 PM - 8 PM)</option>
+                <option value="anytime">Anytime</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Location Section */}
+          <div className="space-y-3 p-4 bg-blue-50 rounded-xl">
+            <label className="block text-sm font-medium text-gray-700">Service Location *</label>
+            
+            <input
+              type="text"
+              placeholder="Address / Area / Landmark"
+              value={formData.location}
+              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+              className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500 bg-white"
+              data-testid="post-location-input"
+            />
+
+            {/* GPS Location Capture */}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleCaptureLocation}
+                disabled={capturingLocation}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50"
+              >
+                {capturingLocation ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    Capturing...
+                  </>
+                ) : (
+                  <>
+                    <MapPinned className="w-4 h-4" />
+                    Capture GPS Location
+                  </>
+                )}
+              </button>
+            </div>
+
+            {locationData && (
+              <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                <p className="text-sm text-green-700 flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4" />
+                  Location captured: {locationData.latitude.toFixed(4)}, {locationData.longitude.toFixed(4)}
+                </p>
+              </div>
+            )}
+            
+            <input
+              type="text"
+              placeholder="Or paste Google Maps link"
+              value={formData.google_location}
+              onChange={(e) => setFormData({ ...formData, google_location: e.target.value })}
+              className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500 bg-white"
+              data-testid="post-google-location-input"
+            />
+          </div>
+
+          {/* Contact Info */}
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="text"
+              placeholder="Contact Name *"
+              value={formData.contact_name}
+              onChange={(e) => setFormData({ ...formData, contact_name: e.target.value })}
+              className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+              data-testid="post-contact-name-input"
+            />
+            <input
+              type="tel"
+              placeholder="Contact Phone"
+              value={formData.contact_phone}
+              onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
+              className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+              data-testid="post-contact-phone-input"
+            />
+          </div>
 
           {/* Photos */}
           <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Photos (helps get accurate quotes)</label>
             <button
               type="button"
               onClick={handlePhotoAdd}
               className="w-full px-4 py-3 border-2 border-dashed border-blue-300 rounded-xl text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
               data-testid="add-photo-button"
             >
-              <Plus className="w-5 h-5" />
+              <Camera className="w-5 h-5" />
               Add Photos
             </button>
             {formData.photos.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {formData.photos.map((photo, idx) => (
-                  <div key={idx} className="w-16 h-16 rounded-lg overflow-hidden bg-gray-100">
+                  <div key={idx} className="w-16 h-16 rounded-lg overflow-hidden bg-gray-100 relative">
                     <img src={photo} alt="" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, photos: formData.photos.filter((_, i) => i !== idx) })}
+                      className="absolute top-0 right-0 p-1 bg-red-500 text-white rounded-bl-lg"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -754,7 +916,7 @@ const CreatePostModal = ({ onClose }) => {
             className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors disabled:opacity-50"
             data-testid="submit-post-button"
           >
-            {loading ? "Posting..." : "Post"}
+            {loading ? "Posting..." : "Post Service Request"}
           </button>
         </form>
       </div>
@@ -1391,10 +1553,15 @@ const ProfilePage = () => {
   const { user, userType, updateUser } = useAuth();
   const [activeTab, setActiveTab] = useState("sub-home");
   const [posts, setPosts] = useState([]);
+  const [availablePosts, setAvailablePosts] = useState([]);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [selectedPost, setSelectedPost] = useState(null);
   const [profileStats, setProfileStats] = useState(null);
   const [updates, setUpdates] = useState([]);
   const navigate = useNavigate();
+
+  const isServiceProvider = userType === "associate" || userType === "business";
 
   useEffect(() => {
     if (!user) {
@@ -1404,14 +1571,35 @@ const ProfilePage = () => {
     
     const fetchPosts = async () => {
       try {
-        const statusMap = {
-          "sub-home": "active",
-          "scheduled": "scheduled",
-          "followups": "completed"
-        };
-        if (user.id) {
-          const res = await axios.get(`${API}/posts/user/${user.id}?status=${statusMap[activeTab]}`);
-          setPosts(res.data);
+        if (isServiceProvider) {
+          // For associates/business: fetch based on tab
+          if (activeTab === "sub-home") {
+            // Fetch available posts in their city to quote on
+            const res = await axios.get(`${API}/posts/available/${user.city}`);
+            setAvailablePosts(res.data);
+            setPosts([]);
+          } else if (activeTab === "followups") {
+            // Fetch posts where they've submitted quotes (waiting for customer response)
+            const res = await axios.get(`${API}/posts/quoted/${user.id}`);
+            setPosts(res.data);
+            setAvailablePosts([]);
+          } else if (activeTab === "scheduled") {
+            // Fetch scheduled posts where their quote was accepted
+            const res = await axios.get(`${API}/posts/scheduled/${user.id}`);
+            setPosts(res.data);
+            setAvailablePosts([]);
+          }
+        } else {
+          // For customers: fetch their own posts based on status
+          const statusMap = {
+            "sub-home": "active",
+            "scheduled": "scheduled",
+            "followups": "quoted"  // Posts with quotations to review
+          };
+          if (user.id) {
+            const res = await axios.get(`${API}/posts/user/${user.id}?status=${statusMap[activeTab]}`);
+            setPosts(res.data);
+          }
         }
       } catch (e) {
         console.error("Error fetching posts:", e);
@@ -1461,7 +1649,7 @@ const ProfilePage = () => {
     fetchPosts();
     fetchStats();
     fetchUpdates();
-  }, [user, activeTab, navigate, userType]);
+  }, [user, activeTab, navigate, userType, isServiceProvider]);
 
   // Demo updates generator
   const getDemoUpdates = (type) => {
@@ -1486,11 +1674,35 @@ const ProfilePage = () => {
 
   if (!user) return null;
 
-  const tabs = [
-    { id: "sub-home", label: "Sub-Home", icon: Home },
-    { id: "scheduled", label: "Scheduled Visits", icon: Calendar },
-    { id: "followups", label: "Followups", icon: ClipboardList },
+  // Different tab labels based on user type
+  const tabs = isServiceProvider ? [
+    { id: "sub-home", label: "Available Jobs", icon: Briefcase },
+    { id: "followups", label: "Quoted", icon: ClipboardList },
+    { id: "scheduled", label: "Scheduled", icon: Calendar },
+  ] : [
+    { id: "sub-home", label: "My Requests", icon: Home },
+    { id: "followups", label: "Quotations", icon: ClipboardList },
+    { id: "scheduled", label: "Scheduled", icon: Calendar },
   ];
+
+  // Handle quote submission
+  const handleOpenQuoteModal = (post) => {
+    setSelectedPost(post);
+    setShowQuoteModal(true);
+  };
+
+  // Handle accepting a quotation (for customers)
+  const handleAcceptQuotation = async (postId, quotationId) => {
+    try {
+      await axios.put(`${API}/posts/${postId}/quote/${quotationId}/accept`);
+      alert("Quotation accepted! Service has been scheduled.");
+      // Refresh posts
+      setActiveTab("scheduled");
+    } catch (error) {
+      console.error("Error accepting quotation:", error);
+      alert("Failed to accept quotation");
+    }
+  };
 
   // Get display name based on user type
   const displayName = userType === "business" ? user.business_name || user.owner_name : user.name;
@@ -1733,41 +1945,302 @@ const ProfilePage = () => {
             </div>
 
             {/* Posts List */}
-            <div className="mt-6">
-              {posts.length === 0 ? (
-                <div className="bg-white rounded-xl shadow-md p-8 text-center">
-                  <p className="text-gray-500">No posts in this section</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {posts.map((post) => (
-                    <div key={post.id} className="bg-white rounded-xl shadow-md p-4">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h3 className="font-bold text-blue-900">{post.title}</h3>
-                          <p className="text-gray-600 text-sm mt-1">{post.description}</p>
-                        </div>
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          post.status === "active" ? "bg-green-100 text-green-700" :
-                          post.status === "scheduled" ? "bg-yellow-100 text-yellow-700" :
-                          "bg-blue-100 text-blue-700"
-                        }`}>
-                          {post.status}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3" />
-                          {post.city}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Phone className="w-3 h-3" />
-                          {post.contact_name}
-                        </span>
-                      </div>
+            <div className="mt-6 space-y-4">
+              {/* For Service Providers - Show Available Jobs */}
+              {isServiceProvider && activeTab === "sub-home" && (
+                <>
+                  {availablePosts.length === 0 ? (
+                    <div className="bg-white rounded-xl shadow-md p-8 text-center">
+                      <Briefcase className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-gray-500">No service requests available in {user.city}</p>
+                      <p className="text-sm text-gray-400 mt-1">Check back later for new requests</p>
                     </div>
-                  ))}
-                </div>
+                  ) : (
+                    availablePosts.map((post) => {
+                      const hasQuoted = post.quotations?.some(q => q.associate_id === user.id);
+                      return (
+                        <div key={post.id} className="bg-white rounded-xl shadow-md p-5 border-l-4 border-blue-500">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">{post.service_type || "General"}</span>
+                                <span className={`px-2 py-1 rounded text-xs font-medium ${
+                                  post.urgency === "urgent" ? "bg-red-100 text-red-700" :
+                                  post.urgency === "flexible" ? "bg-green-100 text-green-700" :
+                                  "bg-gray-100 text-gray-700"
+                                }`}>
+                                  {post.urgency === "urgent" ? "🔥 Urgent" : post.urgency === "flexible" ? "Flexible" : "Normal"}
+                                </span>
+                              </div>
+                              <h3 className="font-bold text-blue-900 mt-2">{post.title}</h3>
+                              <p className="text-gray-600 text-sm mt-1 line-clamp-2">{post.description}</p>
+                            </div>
+                          </div>
+                          
+                          {/* Post Details */}
+                          <div className="grid grid-cols-2 gap-2 text-sm mb-3">
+                            <div className="flex items-center gap-1 text-gray-600">
+                              <MapPin className="w-4 h-4" />
+                              <span>{post.location || post.city}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-gray-600">
+                              <Calendar className="w-4 h-4" />
+                              <span>{post.preferred_date || "Flexible"}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-gray-600">
+                              <Clock className="w-4 h-4" />
+                              <span>{post.preferred_time === "morning" ? "Morning" : post.preferred_time === "afternoon" ? "Afternoon" : post.preferred_time === "evening" ? "Evening" : "Anytime"}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-gray-600">
+                              <User className="w-4 h-4" />
+                              <span>{post.contact_name}</span>
+                            </div>
+                          </div>
+
+                          {/* Photos Preview */}
+                          {post.photos && post.photos.length > 0 && (
+                            <div className="flex gap-2 mb-3 overflow-x-auto">
+                              {post.photos.slice(0, 3).map((photo, idx) => (
+                                <img key={idx} src={photo} alt="" className="w-16 h-16 rounded-lg object-cover flex-shrink-0" />
+                              ))}
+                              {post.photos.length > 3 && (
+                                <div className="w-16 h-16 rounded-lg bg-gray-200 flex items-center justify-center text-gray-500 text-sm">
+                                  +{post.photos.length - 3}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Action Buttons */}
+                          <div className="flex gap-2 pt-3 border-t">
+                            {hasQuoted ? (
+                              <div className="flex-1 py-2 bg-green-50 text-green-700 rounded-lg text-center text-sm font-medium">
+                                <CheckCircle className="w-4 h-4 inline mr-1" />
+                                Quotation Submitted
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => handleOpenQuoteModal(post)}
+                                className="flex-1 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                              >
+                                Send Quotation
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+
+              {/* For Customers - Show Their Own Posts */}
+              {!isServiceProvider && activeTab === "sub-home" && (
+                <>
+                  {posts.length === 0 ? (
+                    <div className="bg-white rounded-xl shadow-md p-8 text-center">
+                      <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-gray-500">No active service requests</p>
+                      <p className="text-sm text-gray-400 mt-1">Create a new request to get quotes from service providers</p>
+                    </div>
+                  ) : (
+                    posts.map((post) => (
+                      <div key={post.id} className="bg-white rounded-xl shadow-md p-4">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">{post.service_type || "General"}</span>
+                            </div>
+                            <h3 className="font-bold text-blue-900">{post.title}</h3>
+                            <p className="text-gray-600 text-sm mt-1">{post.description}</p>
+                          </div>
+                          <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                            Waiting for quotes
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3 h-3" />
+                            {post.city}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            {post.preferred_date || "Flexible"}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </>
+              )}
+
+              {/* Followups Tab - For Customers: Show posts with quotations to review */}
+              {!isServiceProvider && activeTab === "followups" && (
+                <>
+                  {posts.length === 0 ? (
+                    <div className="bg-white rounded-xl shadow-md p-8 text-center">
+                      <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-gray-500">No quotations to review</p>
+                    </div>
+                  ) : (
+                    posts.map((post) => (
+                      <div key={post.id} className="bg-white rounded-xl shadow-md p-5">
+                        <div className="flex items-start justify-between mb-3">
+                          <div>
+                            <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">{post.service_type || "General"}</span>
+                            <h3 className="font-bold text-blue-900 mt-2">{post.title}</h3>
+                            <p className="text-gray-600 text-sm mt-1">{post.description}</p>
+                          </div>
+                          <span className="px-3 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-700">
+                            {post.quotations?.length || 0} Quotes
+                          </span>
+                        </div>
+
+                        {/* Quotations List */}
+                        <div className="space-y-3 mt-4">
+                          <h4 className="font-medium text-gray-700">Received Quotations:</h4>
+                          {post.quotations?.map((quote) => (
+                            <div key={quote.id} className={`p-4 rounded-lg border-2 ${quote.status === "accepted" ? "border-green-300 bg-green-50" : "border-gray-200"}`}>
+                              <div className="flex items-start justify-between">
+                                <div>
+                                  <p className="font-medium text-gray-900">{quote.associate_name}</p>
+                                  <p className="text-sm text-gray-500">{quote.associate_type === "business" ? "Business Partner" : "Service Associate"}</p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="text-lg font-bold text-blue-700">{formatCurrency(quote.min_estimate)} - {formatCurrency(quote.max_estimate)}</p>
+                                  <p className="text-xs text-gray-500">Site Visit: {formatCurrency(quote.site_visit_charge)}</p>
+                                </div>
+                              </div>
+                              
+                              {/* Price Breakup */}
+                              {quote.price_breakup && quote.price_breakup.length > 0 && (
+                                <div className="mt-3 p-2 bg-gray-50 rounded text-sm">
+                                  <p className="font-medium text-gray-700 mb-1">Price Breakup:</p>
+                                  {quote.price_breakup.map((item, idx) => (
+                                    <div key={idx} className="flex justify-between text-gray-600">
+                                      <span>{item.item}</span>
+                                      <span>{formatCurrency(item.amount)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {quote.notes && (
+                                <p className="text-sm text-gray-600 mt-2 italic">"{quote.notes}"</p>
+                              )}
+
+                              {/* Accept/Reject Buttons */}
+                              {quote.status === "pending" && (
+                                <div className="flex gap-2 mt-3">
+                                  <button
+                                    onClick={() => handleAcceptQuotation(post.id, quote.id)}
+                                    className="flex-1 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
+                                  >
+                                    Accept Quote
+                                  </button>
+                                </div>
+                              )}
+                              {quote.status === "accepted" && (
+                                <div className="mt-2 text-green-700 font-medium text-sm flex items-center gap-1">
+                                  <CheckCircle className="w-4 h-4" />
+                                  Accepted
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </>
+              )}
+
+              {/* For Service Providers - Quoted posts (Followups) */}
+              {isServiceProvider && activeTab === "followups" && (
+                <>
+                  {posts.length === 0 ? (
+                    <div className="bg-white rounded-xl shadow-md p-8 text-center">
+                      <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-gray-500">No pending quotations</p>
+                    </div>
+                  ) : (
+                    posts.map((post) => {
+                      const myQuote = post.quotations?.find(q => q.associate_id === user.id);
+                      return (
+                        <div key={post.id} className="bg-white rounded-xl shadow-md p-4">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">{post.service_type || "General"}</span>
+                              <h3 className="font-bold text-blue-900 mt-2">{post.title}</h3>
+                              <p className="text-gray-600 text-sm mt-1">{post.description}</p>
+                            </div>
+                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                              myQuote?.status === "accepted" ? "bg-green-100 text-green-700" :
+                              myQuote?.status === "rejected" ? "bg-red-100 text-red-700" :
+                              "bg-yellow-100 text-yellow-700"
+                            }`}>
+                              {myQuote?.status === "accepted" ? "Accepted" : myQuote?.status === "rejected" ? "Rejected" : "Pending"}
+                            </span>
+                          </div>
+                          {myQuote && (
+                            <div className="mt-3 p-3 bg-blue-50 rounded-lg">
+                              <p className="text-sm text-gray-700">Your Quote: <span className="font-bold text-blue-700">{formatCurrency(myQuote.min_estimate)} - {formatCurrency(myQuote.max_estimate)}</span></p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+
+              {/* Scheduled Tab - Both user types */}
+              {activeTab === "scheduled" && (
+                <>
+                  {posts.length === 0 ? (
+                    <div className="bg-white rounded-xl shadow-md p-8 text-center">
+                      <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-gray-500">No scheduled visits</p>
+                    </div>
+                  ) : (
+                    posts.map((post) => {
+                      const acceptedQuote = post.quotations?.find(q => q.status === "accepted");
+                      return (
+                        <div key={post.id} className="bg-white rounded-xl shadow-md p-4 border-l-4 border-green-500">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">Scheduled</span>
+                              <h3 className="font-bold text-blue-900 mt-2">{post.title}</h3>
+                              <p className="text-gray-600 text-sm mt-1">{post.description}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-4 mt-3 text-sm text-gray-600">
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-4 h-4" />
+                              {post.preferred_date || "TBD"}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-4 h-4" />
+                              {post.preferred_time || "TBD"}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <MapPin className="w-4 h-4" />
+                              {post.location || post.city}
+                            </span>
+                          </div>
+                          {acceptedQuote && (
+                            <div className="mt-3 p-3 bg-green-50 rounded-lg">
+                              <p className="text-sm text-gray-700">
+                                {isServiceProvider ? "Customer" : "Provider"}: <span className="font-medium">{isServiceProvider ? post.contact_name : acceptedQuote.associate_name}</span>
+                              </p>
+                              <p className="text-sm text-gray-700">Agreed Amount: <span className="font-bold text-green-700">{formatCurrency(acceptedQuote.min_estimate)} - {formatCurrency(acceptedQuote.max_estimate)}</span></p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -1877,6 +2350,249 @@ const ProfilePage = () => {
           onUpdate={updateUser}
         />
       )}
+
+      {/* Quotation Modal for Service Providers */}
+      {showQuoteModal && selectedPost && (
+        <QuotationModal
+          post={selectedPost}
+          user={user}
+          userType={userType}
+          onClose={() => {
+            setShowQuoteModal(false);
+            setSelectedPost(null);
+          }}
+          onSuccess={() => {
+            setShowQuoteModal(false);
+            setSelectedPost(null);
+            setActiveTab("followups");
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+// Quotation Modal - For Associates/Business to submit quotes
+const QuotationModal = ({ post, user, userType, onClose, onSuccess }) => {
+  const [formData, setFormData] = useState({
+    site_visit_charge: 50,
+    min_estimate: 0,
+    max_estimate: 0,
+    price_breakup: [
+      { item: "Site Visit / Audit", amount: 50 },
+    ],
+    notes: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [newItem, setNewItem] = useState({ item: "", amount: 0 });
+
+  // Calculate site visit charge based on distance (demo logic)
+  const calculateSiteVisitCharge = () => {
+    // In production, calculate actual distance using coordinates
+    // For demo: random distance between 1-15 km
+    const distance = Math.random() * 15;
+    return distance <= 5 ? 50 : distance <= 10 ? 100 : 150;
+  };
+
+  useEffect(() => {
+    const siteCharge = calculateSiteVisitCharge();
+    setFormData(prev => ({
+      ...prev,
+      site_visit_charge: siteCharge,
+      price_breakup: [{ item: "Site Visit / Audit", amount: siteCharge }]
+    }));
+  }, []);
+
+  const addPriceItem = () => {
+    if (newItem.item && newItem.amount > 0) {
+      setFormData({
+        ...formData,
+        price_breakup: [...formData.price_breakup, { ...newItem }]
+      });
+      setNewItem({ item: "", amount: 0 });
+    }
+  };
+
+  const removePriceItem = (index) => {
+    if (index === 0) return; // Don't remove site visit charge
+    setFormData({
+      ...formData,
+      price_breakup: formData.price_breakup.filter((_, i) => i !== index)
+    });
+  };
+
+  const calculateTotal = () => {
+    return formData.price_breakup.reduce((sum, item) => sum + (item.amount || 0), 0);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (formData.min_estimate <= 0 || formData.max_estimate <= 0) {
+      alert("Please enter valid minimum and maximum estimates");
+      return;
+    }
+    if (formData.max_estimate < formData.min_estimate) {
+      alert("Maximum estimate cannot be less than minimum estimate");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await axios.post(`${API}/posts/${post.id}/quote`, {
+        associate_id: user.id,
+        associate_name: userType === "business" ? user.business_name : user.name,
+        associate_phone: user.phone,
+        associate_type: userType,
+        site_visit_charge: formData.site_visit_charge,
+        min_estimate: formData.min_estimate,
+        max_estimate: formData.max_estimate,
+        price_breakup: formData.price_breakup,
+        notes: formData.notes,
+      });
+      alert("Quotation submitted successfully!");
+      onSuccess();
+    } catch (error) {
+      console.error("Error submitting quotation:", error);
+      alert(error.response?.data?.detail || "Failed to submit quotation");
+    }
+    setLoading(false);
+  };
+
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="sticky top-0 bg-blue-700 text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
+          <h2 className="text-xl font-bold">Submit Quotation</h2>
+          <button onClick={onClose} className="p-1 hover:bg-blue-600 rounded-full transition-colors">
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        {/* Post Summary */}
+        <div className="p-4 bg-blue-50 border-b">
+          <p className="text-sm text-gray-500">Service Request</p>
+          <h3 className="font-bold text-blue-900">{post.title}</h3>
+          <p className="text-sm text-gray-600 mt-1">{post.description}</p>
+          <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
+            <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{post.location || post.city}</span>
+            <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{post.preferred_date || "Flexible"}</span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {/* Site Visit Charge Info */}
+          <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+            <h4 className="font-medium text-yellow-800 mb-2">Site Visit Charge</h4>
+            <p className="text-sm text-yellow-700">
+              Based on distance: <span className="font-bold">{formatCurrency(formData.site_visit_charge)}</span>
+            </p>
+            <p className="text-xs text-yellow-600 mt-1">
+              ₹50 within 5 KM | ₹100 within 10 KM | ₹150 beyond 10 KM
+            </p>
+          </div>
+
+          {/* Price Breakup */}
+          <div>
+            <h4 className="font-medium text-gray-700 mb-3">Price Breakup (Tentative)</h4>
+            <div className="space-y-2">
+              {formData.price_breakup.map((item, idx) => (
+                <div key={idx} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+                  <span className="flex-1 text-sm">{item.item}</span>
+                  <span className="font-medium text-blue-700">{formatCurrency(item.amount)}</span>
+                  {idx > 0 && (
+                    <button type="button" onClick={() => removePriceItem(idx)} className="text-red-500 hover:text-red-700">
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Add New Item */}
+            <div className="flex gap-2 mt-3">
+              <input
+                type="text"
+                placeholder="Item name (e.g., Material, Labor)"
+                value={newItem.item}
+                onChange={(e) => setNewItem({ ...newItem, item: e.target.value })}
+                className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm"
+              />
+              <input
+                type="number"
+                placeholder="Amount"
+                value={newItem.amount || ""}
+                onChange={(e) => setNewItem({ ...newItem, amount: parseInt(e.target.value) || 0 })}
+                className="w-24 px-3 py-2 border border-gray-200 rounded-lg text-sm"
+              />
+              <button
+                type="button"
+                onClick={addPriceItem}
+                className="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 p-3 bg-blue-50 rounded-lg flex justify-between">
+              <span className="font-medium">Estimated Total:</span>
+              <span className="font-bold text-blue-700">{formatCurrency(calculateTotal())}</span>
+            </div>
+          </div>
+
+          {/* Min/Max Estimates */}
+          <div>
+            <h4 className="font-medium text-gray-700 mb-3">Final Estimate Range *</h4>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Minimum (₹)</label>
+                <input
+                  type="number"
+                  value={formData.min_estimate || ""}
+                  onChange={(e) => setFormData({ ...formData, min_estimate: parseInt(e.target.value) || 0 })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500"
+                  placeholder="Min amount"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Maximum (₹)</label>
+                <input
+                  type="number"
+                  value={formData.max_estimate || ""}
+                  onChange={(e) => setFormData({ ...formData, max_estimate: parseInt(e.target.value) || 0 })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500"
+                  placeholder="Max amount"
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Additional Notes</label>
+            <textarea
+              value={formData.notes}
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+              rows={3}
+              className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 resize-none"
+              placeholder="Any additional information for the customer..."
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors disabled:opacity-50"
+          >
+            {loading ? "Submitting..." : "Submit Quotation"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 };

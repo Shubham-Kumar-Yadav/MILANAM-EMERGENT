@@ -75,8 +75,28 @@ class PostCreate(BaseModel):
     location: str
     city: str
     google_location: Optional[str] = None
+    captured_location: Optional[str] = None  # JSON with lat/long
     contact_name: str
     contact_phone: Optional[str] = None
+    service_type: Optional[str] = None
+    preferred_date: Optional[str] = None
+    preferred_time: Optional[str] = None
+    urgency: str = "normal"  # urgent, normal, flexible
+
+class Quotation(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    associate_id: str
+    associate_name: str
+    associate_phone: str
+    associate_type: str  # associate or business
+    site_visit_charge: int = 50  # Based on distance
+    distance_km: Optional[float] = None
+    min_estimate: int = 0
+    max_estimate: int = 0
+    price_breakup: List[dict] = []  # [{item: "Material", amount: 500}, ...]
+    notes: Optional[str] = None
+    status: str = "pending"  # pending, accepted, rejected
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class Post(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -88,9 +108,16 @@ class Post(BaseModel):
     location: str
     city: str
     google_location: Optional[str] = None
+    captured_location: Optional[str] = None
     contact_name: str
     contact_phone: Optional[str] = None
-    status: str = "active"  # active, scheduled, completed
+    service_type: Optional[str] = None
+    preferred_date: Optional[str] = None
+    preferred_time: Optional[str] = None
+    urgency: str = "normal"
+    status: str = "active"  # active, quoted, scheduled, in_progress, completed, cancelled
+    quotations: List[dict] = []
+    accepted_quotation_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class AssociateRegister(BaseModel):
@@ -365,6 +392,155 @@ async def delete_post(post_id: str):
     """Delete a post"""
     result = await db.posts.delete_one({"id": post_id})
     if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Post not found")
+    return {"success": True}
+
+@api_router.get("/posts/available/{city}")
+async def get_available_posts(city: str):
+    """Get all active posts in a city for associates to view and quote"""
+    posts = await db.posts.find(
+        {"city": city, "status": {"$in": ["active", "quoted"]}},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    for post in posts:
+        if isinstance(post.get('created_at'), str):
+            post['created_at'] = datetime.fromisoformat(post['created_at'])
+    return posts
+
+@api_router.get("/posts/quoted/{associate_id}")
+async def get_quoted_posts(associate_id: str):
+    """Get posts where this associate has submitted a quotation"""
+    posts = await db.posts.find(
+        {"quotations.associate_id": associate_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    for post in posts:
+        if isinstance(post.get('created_at'), str):
+            post['created_at'] = datetime.fromisoformat(post['created_at'])
+    return posts
+
+@api_router.get("/posts/scheduled/{associate_id}")
+async def get_scheduled_posts(associate_id: str):
+    """Get posts scheduled with this associate"""
+    posts = await db.posts.find(
+        {
+            "status": "scheduled",
+            "quotations": {
+                "$elemMatch": {
+                    "associate_id": associate_id,
+                    "status": "accepted"
+                }
+            }
+        },
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    for post in posts:
+        if isinstance(post.get('created_at'), str):
+            post['created_at'] = datetime.fromisoformat(post['created_at'])
+    return posts
+
+class QuotationSubmit(BaseModel):
+    associate_id: str
+    associate_name: str
+    associate_phone: str
+    associate_type: str
+    site_visit_charge: int = 50
+    distance_km: Optional[float] = None
+    min_estimate: int
+    max_estimate: int
+    price_breakup: List[dict] = []
+    notes: Optional[str] = None
+
+@api_router.post("/posts/{post_id}/quote")
+async def submit_quotation(post_id: str, quotation: QuotationSubmit):
+    """Submit a quotation for a post"""
+    # Check if post exists
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # Check if associate already quoted
+    existing_quotes = post.get("quotations", [])
+    for q in existing_quotes:
+        if q.get("associate_id") == quotation.associate_id:
+            raise HTTPException(status_code=400, detail="You have already submitted a quotation")
+    
+    # Create quotation
+    quote_data = {
+        "id": str(uuid.uuid4()),
+        **quotation.model_dump(),
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Update post with quotation and change status to "quoted"
+    await db.posts.update_one(
+        {"id": post_id},
+        {
+            "$push": {"quotations": quote_data},
+            "$set": {"status": "quoted"}
+        }
+    )
+    
+    return {"success": True, "quotation_id": quote_data["id"]}
+
+@api_router.put("/posts/{post_id}/quote/{quotation_id}/accept")
+async def accept_quotation(post_id: str, quotation_id: str):
+    """Customer accepts a quotation - moves post to scheduled"""
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # Update quotation status and post status
+    quotations = post.get("quotations", [])
+    updated = False
+    for q in quotations:
+        if q.get("id") == quotation_id:
+            q["status"] = "accepted"
+            updated = True
+        else:
+            q["status"] = "rejected"
+    
+    if not updated:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+    
+    await db.posts.update_one(
+        {"id": post_id},
+        {
+            "$set": {
+                "quotations": quotations,
+                "status": "scheduled",
+                "accepted_quotation_id": quotation_id
+            }
+        }
+    )
+    
+    return {"success": True, "message": "Quotation accepted, service scheduled"}
+
+@api_router.put("/posts/{post_id}/quote/{quotation_id}/reject")
+async def reject_quotation(post_id: str, quotation_id: str):
+    """Customer rejects a specific quotation"""
+    result = await db.posts.update_one(
+        {"id": post_id, "quotations.id": quotation_id},
+        {"$set": {"quotations.$.status": "rejected"}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Post or quotation not found")
+    
+    return {"success": True}
+
+@api_router.put("/posts/{post_id}/complete")
+async def complete_post(post_id: str):
+    """Mark a post/service as completed"""
+    result = await db.posts.update_one(
+        {"id": post_id},
+        {"$set": {"status": "completed"}}
+    )
+    if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Post not found")
     return {"success": True}
 
