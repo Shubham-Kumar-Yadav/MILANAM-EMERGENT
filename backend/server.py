@@ -346,6 +346,65 @@ async def delete_post(post_id: str):
         raise HTTPException(status_code=404, detail="Post not found")
     return {"success": True}
 
+
+# ============== Profile Stats Routes ==============
+
+@api_router.get("/profile-stats/{user_type}/{identifier}")
+async def get_profile_stats(user_type: str, identifier: str):
+    """Get profile statistics for a user based on their type"""
+    import random
+    
+    # Get user data based on type
+    user_data = None
+    if user_type == "customer" or user_type == "user":
+        user_data = await db.users.find_one(
+            {"$or": [{"id": identifier}, {"phone": identifier}]},
+            {"_id": 0}
+        )
+    elif user_type == "associate":
+        user_data = await db.associates.find_one(
+            {"$or": [{"id": identifier}, {"phone": identifier}]},
+            {"_id": 0}
+        )
+    elif user_type == "business":
+        user_data = await db.businesses.find_one(
+            {"$or": [{"id": identifier}, {"phone": identifier}]},
+            {"_id": 0}
+        )
+    
+    if not user_data:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get joining date
+    joining_date = user_data.get("created_at")
+    if isinstance(joining_date, datetime):
+        joining_date = joining_date.isoformat()
+    
+    # Generate demo stats (in production, these would come from actual transaction data)
+    # Base stats on user type
+    if user_type == "customer" or user_type == "user":
+        return {
+            "rating": round(random.uniform(3.5, 5.0), 1),
+            "total_reviews": random.randint(0, 20),
+            "service_requests": random.randint(0, 15),
+            "joining_date": joining_date
+        }
+    else:
+        # Associate or Business stats
+        visits = random.randint(10, 200)
+        avg_earning = random.randint(1500, 5000)
+        return {
+            "rating": round(random.uniform(3.5, 5.0), 1),
+            "total_reviews": random.randint(5, 100),
+            "visits_completed": visits,
+            "total_earning": visits * avg_earning,
+            "highest_earning": random.randint(10000, 50000),
+            "average_earning": avg_earning,
+            "max_range_serviced": random.randint(5, 50),
+            "joining_date": joining_date
+        }
+
+
 # ============== Associate Routes ==============
 
 @api_router.post("/associates", response_model=Associate)

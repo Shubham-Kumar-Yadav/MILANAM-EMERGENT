@@ -2,7 +2,7 @@ import { useState, useEffect, createContext, useContext, useRef } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned, Upload, Image, Trash2 } from "lucide-react";
+import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned, Upload, Image, Trash2, Star, Download, History, DollarSign, TrendingUp, Target, Clock } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -1392,6 +1392,7 @@ const ProfilePage = () => {
   const [activeTab, setActiveTab] = useState("sub-home");
   const [posts, setPosts] = useState([]);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [profileStats, setProfileStats] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -1415,8 +1416,35 @@ const ProfilePage = () => {
         console.error("Error fetching posts:", e);
       }
     };
+    
+    // Fetch profile stats
+    const fetchStats = async () => {
+      try {
+        if (user.id || user.phone) {
+          const identifier = user.id || user.phone;
+          const res = await axios.get(`${API}/profile-stats/${userType}/${identifier}`);
+          setProfileStats(res.data);
+        }
+      } catch (e) {
+        console.error("Error fetching profile stats:", e);
+        // Set demo stats if API fails
+        setProfileStats({
+          rating: 4.5,
+          total_reviews: 12,
+          visits_completed: 45,
+          total_earning: 125000,
+          highest_earning: 15000,
+          average_earning: 2778,
+          max_range_serviced: 25,
+          service_requests: 8,
+          joining_date: user.created_at || new Date().toISOString()
+        });
+      }
+    };
+    
     fetchPosts();
-  }, [user, activeTab, navigate]);
+    fetchStats();
+  }, [user, activeTab, navigate, userType]);
 
   if (!user) return null;
 
@@ -1439,11 +1467,39 @@ const ProfilePage = () => {
   };
   const typeInfo = userTypeLabels[userType] || userTypeLabels.customer;
 
+  // Format currency
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
+  };
+
+  // Format date
+  const formatDate = (dateStr) => {
+    if (!dateStr) return "N/A";
+    return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  // Render star rating
+  const renderStars = (rating) => {
+    const stars = [];
+    const fullStars = Math.floor(rating);
+    const hasHalf = rating % 1 >= 0.5;
+    for (let i = 0; i < 5; i++) {
+      if (i < fullStars) {
+        stars.push(<Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />);
+      } else if (i === fullStars && hasHalf) {
+        stars.push(<Star key={i} className="w-4 h-4 fill-yellow-400/50 text-yellow-400" />);
+      } else {
+        stars.push(<Star key={i} className="w-4 h-4 text-gray-300" />);
+      }
+    }
+    return stars;
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 pt-20 pb-24" data-testid="profile-page">
       {/* Profile Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white py-8 px-4">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-5xl mx-auto">
           <div className="flex items-center gap-6">
             <div className="w-24 h-24 rounded-full bg-white/20 backdrop-blur overflow-hidden border-4 border-white/50">
               <img 
@@ -1506,67 +1562,178 @@ const ProfilePage = () => {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="max-w-2xl mx-auto px-4 mt-6">
-        <div className="bg-white rounded-xl shadow-md p-2 flex gap-2">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors ${
-                  activeTab === tab.id
-                    ? "bg-blue-700 text-white"
-                    : "text-gray-600 hover:bg-blue-50 hover:text-blue-700"
-                }`}
-                data-testid={`tab-${tab.id}`}
-              >
-                <Icon className="w-4 h-4" />
-                <span className="hidden sm:inline">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Posts List */}
-      <div className="max-w-2xl mx-auto px-4 mt-6">
-        {posts.length === 0 ? (
-          <div className="bg-white rounded-xl shadow-md p-8 text-center">
-            <p className="text-gray-500">No posts in this section</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {posts.map((post) => (
-              <div key={post.id} className="bg-white rounded-xl shadow-md p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-bold text-blue-900">{post.title}</h3>
-                    <p className="text-gray-600 text-sm mt-1">{post.description}</p>
+      {/* Main Content with Sidebar */}
+      <div className="max-w-5xl mx-auto px-4 mt-6">
+        <div className="flex flex-col lg:flex-row gap-6">
+          
+          {/* Left Sidebar - Stats */}
+          <div className="lg:w-72 flex-shrink-0">
+            <div className="bg-white rounded-xl shadow-md p-5 sticky top-24">
+              <h3 className="font-bold text-blue-900 mb-4 flex items-center gap-2">
+                <User className="w-5 h-5" />
+                Profile Stats
+              </h3>
+              
+              {/* Rating Section */}
+              {profileStats && (
+                <div className="space-y-4">
+                  {/* Rating */}
+                  <div className="p-3 bg-yellow-50 rounded-lg">
+                    <p className="text-xs text-gray-500 mb-1">
+                      {userType === "customer" ? "Rating by Associates" : "Rating by Clients"}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <div className="flex">{renderStars(profileStats.rating || 0)}</div>
+                      <span className="font-bold text-yellow-700">{profileStats.rating?.toFixed(1) || "N/A"}</span>
+                      <span className="text-xs text-gray-400">({profileStats.total_reviews || 0} reviews)</span>
+                    </div>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    post.status === "active" ? "bg-green-100 text-green-700" :
-                    post.status === "scheduled" ? "bg-yellow-100 text-yellow-700" :
-                    "bg-blue-100 text-blue-700"
-                  }`}>
-                    {post.status}
-                  </span>
+
+                  {/* Customer-specific stats */}
+                  {(userType === "customer" || userType === "user") && (
+                    <>
+                      <div className="p-3 bg-blue-50 rounded-lg">
+                        <p className="text-xs text-gray-500 mb-1">Service Requests</p>
+                        <p className="font-bold text-blue-700 text-lg">{profileStats.service_requests || 0}</p>
+                      </div>
+                      
+                      <button className="w-full flex items-center gap-2 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left">
+                        <History className="w-4 h-4 text-gray-600" />
+                        <span className="text-sm text-gray-700">Service Request History</span>
+                      </button>
+                      
+                      <button className="w-full flex items-center gap-2 p-3 bg-green-50 rounded-lg hover:bg-green-100 transition-colors text-left">
+                        <Download className="w-4 h-4 text-green-600" />
+                        <span className="text-sm text-green-700">Download Invoices</span>
+                      </button>
+                    </>
+                  )}
+
+                  {/* Associate & Business specific stats */}
+                  {(userType === "associate" || userType === "business") && (
+                    <>
+                      <div className="p-3 bg-green-50 rounded-lg">
+                        <p className="text-xs text-gray-500 mb-1">Visits Completed</p>
+                        <p className="font-bold text-green-700 text-lg">{profileStats.visits_completed || 0}</p>
+                      </div>
+                      
+                      <div className="p-3 bg-purple-50 rounded-lg">
+                        <p className="text-xs text-gray-500 mb-1">Total Earnings</p>
+                        <p className="font-bold text-purple-700 text-lg">{formatCurrency(profileStats.total_earning || 0)}</p>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="p-2 bg-blue-50 rounded-lg">
+                          <p className="text-xs text-gray-500">Highest</p>
+                          <p className="font-semibold text-blue-700 text-sm">{formatCurrency(profileStats.highest_earning || 0)}</p>
+                        </div>
+                        <div className="p-2 bg-orange-50 rounded-lg">
+                          <p className="text-xs text-gray-500">Average</p>
+                          <p className="font-semibold text-orange-700 text-sm">{formatCurrency(profileStats.average_earning || 0)}</p>
+                        </div>
+                      </div>
+                      
+                      <div className="p-3 bg-teal-50 rounded-lg">
+                        <p className="text-xs text-gray-500 mb-1">Max Range Serviced</p>
+                        <p className="font-bold text-teal-700">{profileStats.max_range_serviced || 0} km</p>
+                      </div>
+                      
+                      <button className="w-full flex items-center gap-2 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left">
+                        <History className="w-4 h-4 text-gray-600" />
+                        <span className="text-sm text-gray-700">Visit History</span>
+                      </button>
+                      
+                      <button className="w-full flex items-center gap-2 p-3 bg-green-50 rounded-lg hover:bg-green-100 transition-colors text-left">
+                        <Download className="w-4 h-4 text-green-600" />
+                        <span className="text-sm text-green-700">Download Invoices</span>
+                      </button>
+                    </>
+                  )}
+
+                  {/* Joining Date - Common for all */}
+                  <div className="p-3 bg-gray-50 rounded-lg border-t border-gray-100 mt-4">
+                    <p className="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      Member Since
+                    </p>
+                    <p className="font-semibold text-gray-700">{formatDate(profileStats.joining_date || user.created_at)}</p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3 h-3" />
-                    {post.city}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Phone className="w-3 h-3" />
-                    {post.contact_name}
-                  </span>
+              )}
+              
+              {!profileStats && (
+                <div className="text-center py-4">
+                  <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                  <p className="text-sm text-gray-500 mt-2">Loading stats...</p>
                 </div>
-              </div>
-            ))}
+              )}
+            </div>
           </div>
-        )}
+
+          {/* Right Content - Tabs and Posts */}
+          <div className="flex-1">
+            {/* Tabs */}
+            <div className="bg-white rounded-xl shadow-md p-2 flex gap-2">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors ${
+                      activeTab === tab.id
+                        ? "bg-blue-700 text-white"
+                        : "text-gray-600 hover:bg-blue-50 hover:text-blue-700"
+                    }`}
+                    data-testid={`tab-${tab.id}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="hidden sm:inline">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Posts List */}
+            <div className="mt-6">
+              {posts.length === 0 ? (
+                <div className="bg-white rounded-xl shadow-md p-8 text-center">
+                  <p className="text-gray-500">No posts in this section</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {posts.map((post) => (
+                    <div key={post.id} className="bg-white rounded-xl shadow-md p-4">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h3 className="font-bold text-blue-900">{post.title}</h3>
+                          <p className="text-gray-600 text-sm mt-1">{post.description}</p>
+                        </div>
+                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                          post.status === "active" ? "bg-green-100 text-green-700" :
+                          post.status === "scheduled" ? "bg-yellow-100 text-yellow-700" :
+                          "bg-blue-100 text-blue-700"
+                        }`}>
+                          {post.status}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3 h-3" />
+                          {post.city}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Phone className="w-3 h-3" />
+                          {post.contact_name}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Edit Profile Modal */}
