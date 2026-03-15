@@ -497,9 +497,9 @@ async def get_cities():
 
 @api_router.post("/seed-demo-data")
 async def seed_demo_data():
-    """Seed demo accounts for testing"""
+    """Seed demo accounts for testing - All in Bangalore"""
     
-    # Demo Business Partners (Partner with us) - 1111111111, 2222222222
+    # Demo Business Partners (Partner with us) - 1111111111, 2222222222 - Bangalore
     business_partners = [
         {
             "id": str(uuid.uuid4()),
@@ -507,7 +507,7 @@ async def seed_demo_data():
             "owner_name": "Ramesh Sharma",
             "phone": "1111111111",
             "email": "ramesh@krishnaconstructions.com",
-            "city": "Mumbai",
+            "city": "Bangalore",
             "category": "Construction",
             "description": "Leading construction company with 15+ years experience",
             "verified": True,
@@ -519,7 +519,7 @@ async def seed_demo_data():
             "owner_name": "Vijay Kumar",
             "phone": "2222222222",
             "email": "vijay@sharmaelectricals.com",
-            "city": "Delhi",
+            "city": "Bangalore",
             "category": "Electrical",
             "description": "Professional electrical services for residential and commercial",
             "verified": True,
@@ -527,14 +527,14 @@ async def seed_demo_data():
         }
     ]
     
-    # Demo Associates (Register as associate) - 3333333333, 4444444444
+    # Demo Associates (Register as associate) - 3333333333, 4444444444 - Bangalore
     associates = [
         {
             "id": str(uuid.uuid4()),
             "name": "Suresh Yadav",
             "phone": "3333333333",
             "email": "suresh.yadav@email.com",
-            "city": "Mumbai",
+            "city": "Bangalore",
             "services": ["Plumbing", "Painting", "Carpentry"],
             "experience": "8 years",
             "description": "Experienced plumber and painter, available for all types of residential work",
@@ -546,7 +546,7 @@ async def seed_demo_data():
             "name": "Manoj Singh",
             "phone": "4444444444",
             "email": "manoj.singh@email.com",
-            "city": "Delhi",
+            "city": "Bangalore",
             "services": ["Electrician", "AC Repair", "Appliance Repair"],
             "experience": "10 years",
             "description": "Certified electrician with expertise in home and industrial electrical work",
@@ -555,14 +555,14 @@ async def seed_demo_data():
         }
     ]
     
-    # Demo Customer (Hire associate) - 5555555555
+    # Demo Customer (Hire associate) - 5555555555 - Bangalore
     customers = [
         {
             "id": str(uuid.uuid4()),
             "name": "Priya Mehta",
             "phone": "5555555555",
             "email": "priya.mehta@email.com",
-            "city": "Mumbai",
+            "city": "Bangalore",
             "user_type": "customer",
             "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=priya",
             "created_at": datetime.now(timezone.utc).isoformat()
@@ -592,13 +592,121 @@ async def seed_demo_data():
     
     return {
         "success": True,
-        "message": "Demo data seeded successfully",
+        "message": "Demo data seeded successfully - All accounts in Bangalore",
         "created": results,
         "demo_accounts": {
             "business_partners": ["1111111111", "2222222222"],
             "associates": ["3333333333", "4444444444"],
-            "customers": ["5555555555"]
+            "customers": ["5555555555"],
+            "city": "Bangalore"
         }
+    }
+
+@api_router.post("/reset-demo-data")
+async def reset_demo_data():
+    """Clear all data and re-seed with correct demo accounts"""
+    # Clear all collections
+    await db.businesses.delete_many({})
+    await db.associates.delete_many({})
+    await db.users.delete_many({})
+    await db.posts.delete_many({})
+    await db.contacts.delete_many({})
+    
+    # Re-seed with correct data (all in Bangalore)
+    business_partners = [
+        {
+            "id": str(uuid.uuid4()),
+            "business_name": "Krishna Constructions",
+            "owner_name": "Ramesh Sharma",
+            "phone": "1111111111",
+            "email": "ramesh@krishnaconstructions.com",
+            "city": "Bangalore",
+            "category": "Construction",
+            "description": "Leading construction company with 15+ years experience",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "business_name": "Sharma Electricals",
+            "owner_name": "Vijay Kumar",
+            "phone": "2222222222",
+            "email": "vijay@sharmaelectricals.com",
+            "city": "Bangalore",
+            "category": "Electrical",
+            "description": "Professional electrical services for residential and commercial",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    associates = [
+        {
+            "id": str(uuid.uuid4()),
+            "name": "Suresh Yadav",
+            "phone": "3333333333",
+            "email": "suresh.yadav@email.com",
+            "city": "Bangalore",
+            "services": ["Plumbing", "Painting", "Carpentry"],
+            "experience": "8 years",
+            "description": "Experienced plumber and painter, available for all types of residential work",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "name": "Manoj Singh",
+            "phone": "4444444444",
+            "email": "manoj.singh@email.com",
+            "city": "Bangalore",
+            "services": ["Electrician", "AC Repair", "Appliance Repair"],
+            "experience": "10 years",
+            "description": "Certified electrician with expertise in home and industrial electrical work",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    customers = [
+        {
+            "id": str(uuid.uuid4()),
+            "name": "Priya Mehta",
+            "phone": "5555555555",
+            "email": "priya.mehta@email.com",
+            "city": "Bangalore",
+            "user_type": "customer",
+            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=priya",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    # Insert fresh data
+    for bp in business_partners:
+        await db.businesses.insert_one(bp)
+    
+    for assoc in associates:
+        await db.associates.insert_one(assoc)
+    
+    for cust in customers:
+        await db.users.insert_one(cust)
+    
+    return {
+        "success": True,
+        "message": "Data reset complete - All 5 demo accounts in Bangalore, 0 posts",
+        "demo_accounts": {
+            "business_partners": [
+                {"phone": "1111111111", "name": "Krishna Constructions", "city": "Bangalore"},
+                {"phone": "2222222222", "name": "Sharma Electricals", "city": "Bangalore"}
+            ],
+            "associates": [
+                {"phone": "3333333333", "name": "Suresh Yadav", "city": "Bangalore"},
+                {"phone": "4444444444", "name": "Manoj Singh", "city": "Bangalore"}
+            ],
+            "customers": [
+                {"phone": "5555555555", "name": "Priya Mehta", "city": "Bangalore"}
+            ]
+        },
+        "posts": 0
     }
 
 # Root endpoint
