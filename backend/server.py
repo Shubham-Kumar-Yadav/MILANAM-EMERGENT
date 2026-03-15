@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,9 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,63 +18,11 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
-
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
-app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Configure logging
 logging.basicConfig(
@@ -83,6 +30,341 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# ============== Models ==============
+
+class UserCreate(BaseModel):
+    name: str
+    email: Optional[str] = None
+    phone: str
+    city: str
+    photo_url: Optional[str] = None
+
+class User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    email: Optional[str] = None
+    phone: str
+    city: str
+    photo_url: Optional[str] = "https://api.dicebear.com/7.x/avataaars/svg?seed=default"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class LoginRequest(BaseModel):
+    phone_or_email: str
+
+class OTPVerifyRequest(BaseModel):
+    phone_or_email: str
+    otp: str
+
+class PostCreate(BaseModel):
+    title: str
+    description: str
+    photos: List[str] = []
+    location: str
+    city: str
+    google_location: Optional[str] = None
+    contact_name: str
+    contact_phone: Optional[str] = None
+
+class Post(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    title: str
+    description: str
+    photos: List[str] = []
+    location: str
+    city: str
+    google_location: Optional[str] = None
+    contact_name: str
+    contact_phone: Optional[str] = None
+    status: str = "active"  # active, scheduled, completed
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class AssociateRegister(BaseModel):
+    name: str
+    phone: str
+    email: Optional[str] = None
+    city: str
+    services: List[str] = []
+    experience: Optional[str] = None
+    description: Optional[str] = None
+
+class Associate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    phone: str
+    email: Optional[str] = None
+    city: str
+    services: List[str] = []
+    experience: Optional[str] = None
+    description: Optional[str] = None
+    verified: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class BusinessRegister(BaseModel):
+    business_name: str
+    owner_name: str
+    phone: str
+    email: Optional[str] = None
+    city: str
+    category: str
+    description: Optional[str] = None
+
+class Business(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    business_name: str
+    owner_name: str
+    phone: str
+    email: Optional[str] = None
+    city: str
+    category: str
+    description: Optional[str] = None
+    verified: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ContactForm(BaseModel):
+    name: str
+    email: str
+    phone: Optional[str] = None
+    message: str
+
+# ============== Auth Routes ==============
+
+@api_router.post("/auth/send-otp")
+async def send_otp(request: LoginRequest):
+    """Send OTP to phone or email (simulated - always returns success)"""
+    # In production, integrate with SMS/Email service
+    logger.info(f"OTP sent to: {request.phone_or_email}")
+    return {"success": True, "message": "OTP sent successfully"}
+
+@api_router.post("/auth/verify-otp")
+async def verify_otp(request: OTPVerifyRequest):
+    """Verify OTP and return user data (test OTP: 123456)"""
+    if request.otp != "123456":
+        raise HTTPException(status_code=400, detail="Invalid OTP")
+    
+    # Check if user exists
+    user = await db.users.find_one(
+        {"$or": [{"phone": request.phone_or_email}, {"email": request.phone_or_email}]},
+        {"_id": 0}
+    )
+    
+    if user:
+        return {"success": True, "user": user, "is_new_user": False}
+    
+    return {"success": True, "user": None, "is_new_user": True, "phone_or_email": request.phone_or_email}
+
+@api_router.post("/auth/register", response_model=User)
+async def register_user(user_data: UserCreate):
+    """Register a new user"""
+    # Check if user already exists
+    existing = await db.users.find_one(
+        {"$or": [{"phone": user_data.phone}, {"email": user_data.email}]},
+        {"_id": 0}
+    )
+    if existing:
+        raise HTTPException(status_code=400, detail="User already exists")
+    
+    user = User(**user_data.model_dump())
+    doc = user.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.users.insert_one(doc)
+    return user
+
+@api_router.get("/auth/user/{user_id}", response_model=User)
+async def get_user(user_id: str):
+    """Get user by ID"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if isinstance(user.get('created_at'), str):
+        user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return user
+
+# ============== Posts Routes ==============
+
+@api_router.post("/posts", response_model=Post)
+async def create_post(post_data: PostCreate, user_id: str):
+    """Create a new post"""
+    post = Post(user_id=user_id, **post_data.model_dump())
+    doc = post.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.posts.insert_one(doc)
+    return post
+
+@api_router.get("/posts", response_model=List[Post])
+async def get_posts(city: Optional[str] = None, status: Optional[str] = None):
+    """Get all posts, optionally filtered by city and status"""
+    query = {}
+    if city:
+        query["city"] = city
+    if status:
+        query["status"] = status
+    
+    posts = await db.posts.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    for post in posts:
+        if isinstance(post.get('created_at'), str):
+            post['created_at'] = datetime.fromisoformat(post['created_at'])
+    return posts
+
+@api_router.get("/posts/user/{user_id}", response_model=List[Post])
+async def get_user_posts(user_id: str, status: Optional[str] = None):
+    """Get posts by user ID"""
+    query = {"user_id": user_id}
+    if status:
+        query["status"] = status
+    
+    posts = await db.posts.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    for post in posts:
+        if isinstance(post.get('created_at'), str):
+            post['created_at'] = datetime.fromisoformat(post['created_at'])
+    return posts
+
+@api_router.put("/posts/{post_id}/status")
+async def update_post_status(post_id: str, status: str):
+    """Update post status"""
+    result = await db.posts.update_one(
+        {"id": post_id},
+        {"$set": {"status": status}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Post not found")
+    return {"success": True}
+
+@api_router.delete("/posts/{post_id}")
+async def delete_post(post_id: str):
+    """Delete a post"""
+    result = await db.posts.delete_one({"id": post_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Post not found")
+    return {"success": True}
+
+# ============== Associate Routes ==============
+
+@api_router.post("/associates", response_model=Associate)
+async def register_associate(data: AssociateRegister):
+    """Register as an associate"""
+    # Check if already registered
+    existing = await db.associates.find_one({"phone": data.phone}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Already registered as associate")
+    
+    associate = Associate(**data.model_dump())
+    doc = associate.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.associates.insert_one(doc)
+    return associate
+
+@api_router.get("/associates", response_model=List[Associate])
+async def get_associates(city: Optional[str] = None, service: Optional[str] = None):
+    """Get all associates"""
+    query = {}
+    if city:
+        query["city"] = city
+    if service:
+        query["services"] = {"$in": [service]}
+    
+    associates = await db.associates.find(query, {"_id": 0}).to_list(100)
+    for a in associates:
+        if isinstance(a.get('created_at'), str):
+            a['created_at'] = datetime.fromisoformat(a['created_at'])
+    return associates
+
+# ============== Business Routes ==============
+
+@api_router.post("/businesses", response_model=Business)
+async def register_business(data: BusinessRegister):
+    """Register a business"""
+    existing = await db.businesses.find_one({"phone": data.phone}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Business already registered")
+    
+    business = Business(**data.model_dump())
+    doc = business.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.businesses.insert_one(doc)
+    return business
+
+@api_router.get("/businesses", response_model=List[Business])
+async def get_businesses(city: Optional[str] = None, category: Optional[str] = None):
+    """Get all businesses"""
+    query = {}
+    if city:
+        query["city"] = city
+    if category:
+        query["category"] = category
+    
+    businesses = await db.businesses.find(query, {"_id": 0}).to_list(100)
+    for b in businesses:
+        if isinstance(b.get('created_at'), str):
+            b['created_at'] = datetime.fromisoformat(b['created_at'])
+    return businesses
+
+# ============== Contact Routes ==============
+
+@api_router.post("/contact")
+async def submit_contact(data: ContactForm):
+    """Submit contact form"""
+    doc = data.model_dump()
+    doc['id'] = str(uuid.uuid4())
+    doc['created_at'] = datetime.now(timezone.utc).isoformat()
+    
+    await db.contacts.insert_one(doc)
+    return {"success": True, "message": "Message sent successfully"}
+
+# ============== Stats Routes ==============
+
+@api_router.get("/stats")
+async def get_stats():
+    """Get platform statistics"""
+    businesses_count = await db.businesses.count_documents({})
+    associates_count = await db.associates.count_documents({})
+    posts_count = await db.posts.count_documents({})
+    
+    return {
+        "businesses": businesses_count,
+        "associates": associates_count,
+        "posts": posts_count
+    }
+
+# ============== Cities ==============
+
+INDIAN_CITIES = [
+    "Mumbai", "Delhi", "Bangalore", "Hyderabad", "Chennai",
+    "Kolkata", "Pune", "Ahmedabad", "Jaipur", "Surat",
+    "Lucknow", "Kanpur", "Nagpur", "Indore", "Thane",
+    "Bhopal", "Visakhapatnam", "Patna", "Vadodara", "Ghaziabad"
+]
+
+@api_router.get("/cities")
+async def get_cities():
+    """Get list of available cities"""
+    return {"cities": INDIAN_CITIES}
+
+# Root endpoint
+@api_router.get("/")
+async def root():
+    return {"message": "Milanam API is running"}
+
+# Include the router
+app.include_router(api_router)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
