@@ -2,7 +2,7 @@ import { useState, useEffect, createContext, useContext, useRef } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned, Upload, Image, Trash2, Star, Download, History, DollarSign, TrendingUp, Target, Clock } from "lucide-react";
+import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned, Upload, Image, Trash2, Star, Download, History, DollarSign, TrendingUp, Target, Clock, Bell, MessageCircle, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -1393,6 +1393,7 @@ const ProfilePage = () => {
   const [posts, setPosts] = useState([]);
   const [showEditModal, setShowEditModal] = useState(false);
   const [profileStats, setProfileStats] = useState(null);
+  const [updates, setUpdates] = useState([]);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -1442,9 +1443,46 @@ const ProfilePage = () => {
       }
     };
     
+    // Fetch updates/notifications
+    const fetchUpdates = async () => {
+      try {
+        if (user.id || user.phone) {
+          const identifier = user.id || user.phone;
+          const res = await axios.get(`${API}/updates/${userType}/${identifier}`);
+          setUpdates(res.data);
+        }
+      } catch (e) {
+        console.error("Error fetching updates:", e);
+        // Set demo updates if API fails
+        setUpdates(getDemoUpdates(userType));
+      }
+    };
+    
     fetchPosts();
     fetchStats();
+    fetchUpdates();
   }, [user, activeTab, navigate, userType]);
+
+  // Demo updates generator
+  const getDemoUpdates = (type) => {
+    const now = new Date();
+    if (type === "customer" || type === "user") {
+      return [
+        { id: 1, type: "accepted", title: "Service Request Accepted", message: "Suresh Yadav accepted your plumbing request", service: "Plumbing", time: new Date(now - 2 * 60 * 60 * 1000).toISOString(), read: false },
+        { id: 2, type: "message", title: "New Message", message: "You have a new message from Manoj Singh regarding your painting work", service: "Painting", time: new Date(now - 5 * 60 * 60 * 1000).toISOString(), read: false },
+        { id: 3, type: "completed", title: "Service Completed", message: "Your electrical repair has been marked as completed", service: "Electrical", time: new Date(now - 24 * 60 * 60 * 1000).toISOString(), read: true },
+        { id: 4, type: "cancelled", title: "Service Cancelled", message: "Your AC repair request was cancelled by the associate", service: "AC Repair", time: new Date(now - 48 * 60 * 60 * 1000).toISOString(), read: true },
+      ];
+    } else {
+      return [
+        { id: 1, type: "new_request", title: "New Service Request", message: "Priya Mehta requested plumbing service in your area", service: "Plumbing", time: new Date(now - 1 * 60 * 60 * 1000).toISOString(), read: false },
+        { id: 2, type: "message", title: "New Message", message: "Customer sent a message about the painting project details", service: "Painting", time: new Date(now - 3 * 60 * 60 * 1000).toISOString(), read: false },
+        { id: 3, type: "accepted", title: "Request Confirmed", message: "Customer confirmed your visit for tomorrow at 10 AM", service: "Carpentry", time: new Date(now - 6 * 60 * 60 * 1000).toISOString(), read: true },
+        { id: 4, type: "completed", title: "Payment Received", message: "Payment of ₹2,500 received for electrical work", service: "Electrical", time: new Date(now - 24 * 60 * 60 * 1000).toISOString(), read: true },
+        { id: 5, type: "cancelled", title: "Request Cancelled", message: "Customer cancelled the deep cleaning request", service: "Deep Cleaning", time: new Date(now - 72 * 60 * 60 * 1000).toISOString(), read: true },
+      ];
+    }
+  };
 
   if (!user) return null;
 
@@ -1499,7 +1537,7 @@ const ProfilePage = () => {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 pt-20 pb-24" data-testid="profile-page">
       {/* Profile Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white py-8 px-4">
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-7xl mx-auto">
           <div className="flex items-center gap-6">
             <div className="w-24 h-24 rounded-full bg-white/20 backdrop-blur overflow-hidden border-4 border-white/50">
               <img 
@@ -1563,7 +1601,7 @@ const ProfilePage = () => {
       </div>
 
       {/* Main Content with Sidebar */}
-      <div className="max-w-5xl mx-auto px-4 mt-6">
+      <div className="max-w-7xl mx-auto px-4 mt-6">
         <div className="flex flex-col lg:flex-row gap-6">
           
           {/* Left Sidebar - Stats */}
@@ -1730,6 +1768,100 @@ const ProfilePage = () => {
                     </div>
                   ))}
                 </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Sidebar - Updates */}
+          <div className="lg:w-80 flex-shrink-0">
+            <div className="bg-white rounded-xl shadow-md p-5 sticky top-24">
+              <h3 className="font-bold text-blue-900 mb-4 flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Bell className="w-5 h-5" />
+                  Updates
+                </span>
+                {updates.filter(u => !u.read).length > 0 && (
+                  <span className="px-2 py-1 bg-red-500 text-white text-xs rounded-full">
+                    {updates.filter(u => !u.read).length} new
+                  </span>
+                )}
+              </h3>
+              
+              <div className="space-y-3 max-h-[500px] overflow-y-auto">
+                {updates.length === 0 ? (
+                  <div className="text-center py-6">
+                    <Bell className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+                    <p className="text-sm text-gray-500">No updates yet</p>
+                  </div>
+                ) : (
+                  updates.map((update) => {
+                    // Get icon and colors based on update type
+                    const getUpdateStyle = (type) => {
+                      switch(type) {
+                        case "accepted":
+                          return { icon: CheckCircle, bg: "bg-green-50", border: "border-green-200", iconColor: "text-green-500" };
+                        case "completed":
+                          return { icon: CheckCircle2, bg: "bg-blue-50", border: "border-blue-200", iconColor: "text-blue-500" };
+                        case "cancelled":
+                          return { icon: XCircle, bg: "bg-red-50", border: "border-red-200", iconColor: "text-red-500" };
+                        case "message":
+                          return { icon: MessageCircle, bg: "bg-purple-50", border: "border-purple-200", iconColor: "text-purple-500" };
+                        case "new_request":
+                          return { icon: AlertCircle, bg: "bg-orange-50", border: "border-orange-200", iconColor: "text-orange-500" };
+                        default:
+                          return { icon: Bell, bg: "bg-gray-50", border: "border-gray-200", iconColor: "text-gray-500" };
+                      }
+                    };
+                    
+                    const style = getUpdateStyle(update.type);
+                    const UpdateIcon = style.icon;
+                    
+                    // Format time ago
+                    const getTimeAgo = (timestamp) => {
+                      const now = new Date();
+                      const time = new Date(timestamp);
+                      const diff = Math.floor((now - time) / 1000);
+                      
+                      if (diff < 60) return "Just now";
+                      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+                      if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+                      if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+                      return time.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+                    };
+                    
+                    return (
+                      <div 
+                        key={update.id} 
+                        className={`p-3 rounded-lg border ${style.bg} ${style.border} ${!update.read ? 'ring-2 ring-blue-300' : ''} cursor-pointer hover:shadow-sm transition-shadow`}
+                      >
+                        <div className="flex gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${style.bg}`}>
+                            <UpdateIcon className={`w-4 h-4 ${style.iconColor}`} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-medium text-sm text-gray-900 truncate">{update.title}</p>
+                              {!update.read && (
+                                <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1.5"></span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-600 mt-1 line-clamp-2">{update.message}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded">{update.service}</span>
+                              <span className="text-xs text-gray-400">{getTimeAgo(update.time)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+              
+              {updates.length > 0 && (
+                <button className="w-full mt-4 py-2 text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors">
+                  View All Updates
+                </button>
               )}
             </div>
           </div>

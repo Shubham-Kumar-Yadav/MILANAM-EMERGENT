@@ -405,6 +405,108 @@ async def get_profile_stats(user_type: str, identifier: str):
         }
 
 
+@api_router.get("/updates/{user_type}/{identifier}")
+async def get_user_updates(user_type: str, identifier: str):
+    """Get updates/notifications for a user"""
+    import random
+    from datetime import timedelta
+    
+    now = datetime.now(timezone.utc)
+    
+    # Generate demo updates based on user type
+    if user_type == "customer" or user_type == "user":
+        updates = [
+            {
+                "id": 1,
+                "type": "accepted",
+                "title": "Service Request Accepted",
+                "message": "Suresh Yadav accepted your plumbing request",
+                "service": "Plumbing",
+                "time": (now - timedelta(hours=2)).isoformat(),
+                "read": False
+            },
+            {
+                "id": 2,
+                "type": "message",
+                "title": "New Message",
+                "message": "You have a new message from Manoj Singh regarding your painting work",
+                "service": "Painting",
+                "time": (now - timedelta(hours=5)).isoformat(),
+                "read": False
+            },
+            {
+                "id": 3,
+                "type": "completed",
+                "title": "Service Completed",
+                "message": "Your electrical repair has been marked as completed",
+                "service": "Electrical",
+                "time": (now - timedelta(days=1)).isoformat(),
+                "read": True
+            },
+            {
+                "id": 4,
+                "type": "cancelled",
+                "title": "Service Cancelled",
+                "message": "Your AC repair request was cancelled by the associate",
+                "service": "AC Repair",
+                "time": (now - timedelta(days=2)).isoformat(),
+                "read": True
+            }
+        ]
+    else:
+        # Associate or Business updates
+        updates = [
+            {
+                "id": 1,
+                "type": "new_request",
+                "title": "New Service Request",
+                "message": "Priya Mehta requested plumbing service in your area",
+                "service": "Plumbing",
+                "time": (now - timedelta(hours=1)).isoformat(),
+                "read": False
+            },
+            {
+                "id": 2,
+                "type": "message",
+                "title": "New Message",
+                "message": "Customer sent a message about the painting project details",
+                "service": "Painting",
+                "time": (now - timedelta(hours=3)).isoformat(),
+                "read": False
+            },
+            {
+                "id": 3,
+                "type": "accepted",
+                "title": "Request Confirmed",
+                "message": "Customer confirmed your visit for tomorrow at 10 AM",
+                "service": "Carpentry",
+                "time": (now - timedelta(hours=6)).isoformat(),
+                "read": True
+            },
+            {
+                "id": 4,
+                "type": "completed",
+                "title": "Payment Received",
+                "message": "Payment of ₹2,500 received for electrical work",
+                "service": "Electrical",
+                "time": (now - timedelta(days=1)).isoformat(),
+                "read": True
+            },
+            {
+                "id": 5,
+                "type": "cancelled",
+                "title": "Request Cancelled",
+                "message": "Customer cancelled the deep cleaning request",
+                "service": "Deep Cleaning",
+                "time": (now - timedelta(days=3)).isoformat(),
+                "read": True
+            }
+        ]
+    
+    return updates
+
+
+
 # ============== Associate Routes ==============
 
 @api_router.post("/associates", response_model=Associate)
