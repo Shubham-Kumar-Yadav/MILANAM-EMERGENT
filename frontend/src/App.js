@@ -630,10 +630,37 @@ const LoginPage = () => {
   );
 };
 
+// Available Services Data
+const SERVICES = [
+  { name: "Painting", icon: "🎨" },
+  { name: "Plumber", icon: "🔧" },
+  { name: "Mechanic", icon: "🔩" },
+  { name: "Electrician", icon: "⚡" },
+  { name: "Construction", icon: "🏗️" },
+  { name: "Salon", icon: "💇" },
+  { name: "Deep Cleaning", icon: "🧹" },
+];
+
+// Testimonials Data
+const TESTIMONIALS = [
+  {
+    name: "Rajesh Kumar",
+    role: "Shop Owner",
+    image: "https://images.unsplash.com/photo-1664101606938-e664f5852fac?w=100&h=100&fit=crop",
+    quote: "Milanam helped me connect with skilled electricians in my area. Highly recommended!"
+  },
+  {
+    name: "Priya Sharma",
+    role: "Associate",
+    image: "https://images.unsplash.com/photo-1568873722373-0c4d3f27eb91?w=100&h=100&fit=crop",
+    quote: "Found great opportunities through Milanam. The platform is simple and effective."
+  }
+];
+
 // Home Page
 const HomePage = () => {
   const [selectedCity, setSelectedCity] = useState("");
-  const [stats, setStats] = useState({ businesses: 0, associates: 0 });
+  const [stats, setStats] = useState({ businesses: 127, associates: 284 });
   const [posts, setPosts] = useState([]);
   const navigate = useNavigate();
 
@@ -644,7 +671,11 @@ const HomePage = () => {
           axios.get(`${API}/stats`),
           axios.get(`${API}/posts${selectedCity ? `?city=${selectedCity}` : ""}`)
         ]);
-        setStats(statsRes.data);
+        // Use fetched stats or defaults
+        setStats({
+          businesses: statsRes.data.businesses || 127,
+          associates: statsRes.data.associates || 284
+        });
         setPosts(postsRes.data);
       } catch (e) {
         console.error("Error fetching data:", e);
@@ -702,9 +733,135 @@ const HomePage = () => {
         </div>
       </div>
 
+      {/* Who We Are Section */}
+      <div className="bg-white py-16" data-testid="who-we-are-section">
+        <div className="max-w-6xl mx-auto px-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-blue-900 text-center mb-4">Who We Are</h2>
+          <p className="text-lg text-gray-600 text-center max-w-3xl mx-auto mb-8">
+            Platform Connecting Locals to grow their Businesses, increase their reach to clients locally.
+          </p>
+          <p className="text-gray-600 text-center max-w-3xl mx-auto mb-12">
+            MILANAM provides a hustle free platform to get your any kind of work done as per your convenience and urgency with verified partners.
+          </p>
+          
+          <div className="grid md:grid-cols-2 gap-8 items-center">
+            {/* Benefits */}
+            <div>
+              <h3 className="text-xl font-bold text-blue-800 mb-6">Benefits</h3>
+              <ul className="space-y-4">
+                <li className="flex items-start gap-3">
+                  <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <Check className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <span className="text-gray-700">Reliable, trustworthy</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <Check className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <span className="text-gray-700">Immediate solution</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <Check className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <span className="text-gray-700">No Platform fee for hiring associates</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <Check className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <span className="text-gray-700">Instant invoice generation for bill processing</span>
+                </li>
+              </ul>
+            </div>
+            
+            {/* Images */}
+            <div className="flex gap-4 justify-center">
+              <div className="w-40 h-40 md:w-48 md:h-48 rounded-2xl overflow-hidden shadow-lg">
+                <img 
+                  src="https://images.unsplash.com/photo-1645597454479-14cb0e8bcabe?w=400&h=400&fit=crop" 
+                  alt="Worker" 
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="w-40 h-40 md:w-48 md:h-48 rounded-2xl overflow-hidden shadow-lg mt-8">
+                <img 
+                  src="https://images.unsplash.com/photo-1664101606938-e664f5852fac?w=400&h=400&fit=crop" 
+                  alt="Shopkeeper" 
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Available Services Section */}
+      <div className="py-16 bg-gradient-to-br from-blue-50 to-white" data-testid="services-section">
+        <div className="max-w-6xl mx-auto px-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-blue-900 text-center mb-12">Available Services</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4">
+            {SERVICES.map((service) => (
+              <div 
+                key={service.name}
+                className="bg-white rounded-2xl shadow-md p-4 text-center hover:shadow-lg hover:scale-105 transition-all cursor-pointer"
+              >
+                <div className="text-4xl mb-2">{service.icon}</div>
+                <p className="text-sm font-medium text-gray-700">{service.name}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* From Local Hands Section */}
+      <div className="py-16 bg-blue-700 text-white" data-testid="local-hands-section">
+        <div className="max-w-4xl mx-auto px-4 text-center">
+          <h2 className="text-2xl md:text-3xl font-bold mb-6">From Local Hands to Your Home</h2>
+          <p className="text-blue-100 text-lg leading-relaxed">
+            Every festive light, handcrafted decor, or wooden masterpiece carries the warmth of someone's hard work. 
+            Our platform helps artisans, designers, and makers bring their creations to life and find customers who value real craftsmanship.
+          </p>
+          <p className="text-blue-200 mt-4 font-medium">
+            Let's celebrate local talent — not just during festivals, but all year round.
+          </p>
+        </div>
+      </div>
+
+      {/* Testimonials Section */}
+      <div className="py-16 bg-white" data-testid="testimonials-section">
+        <div className="max-w-6xl mx-auto px-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-blue-900 text-center mb-12">What People Say</h2>
+          <div className="grid md:grid-cols-2 gap-8">
+            {TESTIMONIALS.map((testimonial, idx) => (
+              <div 
+                key={idx}
+                className="bg-gradient-to-br from-blue-50 to-white rounded-2xl p-6 shadow-md hover:shadow-lg transition-shadow"
+              >
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-blue-200">
+                    <img 
+                      src={testimonial.image} 
+                      alt={testimonial.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-blue-900">{testimonial.name}</h3>
+                    <p className="text-sm text-gray-500">{testimonial.role}</p>
+                  </div>
+                </div>
+                <p className="text-gray-600 italic">"{testimonial.quote}"</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Posts Section */}
       {posts.length > 0 && (
-        <div className="max-w-4xl mx-auto px-4">
+        <div className="max-w-4xl mx-auto px-4 py-12">
           <h2 className="text-2xl font-bold text-blue-900 mb-4">Recent Posts</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {posts.map((post) => (

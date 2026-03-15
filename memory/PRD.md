@@ -30,6 +30,15 @@ Build Milanam service marketplace with:
 
 ## What's Been Implemented (March 15, 2026)
 
+### Home Page Sections
+- Hero with FIND.HIRE.DONE tagline
+- City selector with stats
+- **Who We Are** - Platform description with benefits list and images
+- **Available Services** - Painting, Plumber, Mechanic, Electrician, Construction, Salon, Deep Cleaning
+- **From Local Hands to Your Home** - Inspirational section
+- **What People Say** - Testimonials from Rajesh Kumar and Priya Sharma
+- **Recent Posts** - Dynamic posts display
+
 ### Backend APIs
 - `/api/auth/send-otp` - Send OTP to phone/email
 - `/api/auth/verify-otp` - Verify OTP (test: 123456)
