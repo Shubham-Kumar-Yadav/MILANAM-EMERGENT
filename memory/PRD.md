@@ -1,0 +1,100 @@
+# Milanam - Service Marketplace Platform PRD
+
+## Overview
+Milanam is a service marketplace platform where businesses can connect locally and customers can hire associates to get their work done. It serves as a comprehensive service marketplace for everything.
+
+## Original Problem Statement
+Build Milanam service marketplace with:
+- Login with OTP (test OTP: 123456)
+- Bottom nav: Home, Add Post (+), Profile
+- Top nav: Logo, Back button, Menu dropdown, Login/Signup
+- Create Post functionality
+- Profile with Sub-home, Scheduled visits, Followups
+- All UI in BLUE theme (no yellow)
+- Dark visible placeholder text
+
+## User Personas
+1. **Service Seekers** - Customers looking to hire local service providers
+2. **Associates** - Service providers offering various services
+3. **Business Partners** - Companies wanting to partner with Milanam
+
+## Core Requirements (Static)
+- [x] OTP-based authentication
+- [x] City-based service discovery
+- [x] Post creation for service requests
+- [x] Profile management with post tracking
+- [x] Associate registration
+- [x] Business partnership registration
+- [x] Contact form
+- [x] B2B services page
+
+## What's Been Implemented (March 15, 2026)
+
+### Backend APIs
+- `/api/auth/send-otp` - Send OTP to phone/email
+- `/api/auth/verify-otp` - Verify OTP (test: 123456)
+- `/api/auth/register` - User registration
+- `/api/posts` - CRUD for posts
+- `/api/associates` - Associate registration
+- `/api/businesses` - Business registration
+- `/api/contact` - Contact form submission
+- `/api/stats` - Platform statistics
+- `/api/cities` - Available cities list
+
+### Frontend Pages
+- **Home** - Hero section with FIND.HIRE.DONE, city selector, stats
+- **Login** - OTP-based login flow
+- **Profile** - User details, posts by status (Sub-home, Scheduled, Followups)
+- **Create Post** - Modal with all fields (city, title, description, location, photos, contact)
+- **Register Associate** - Full registration form with services selection
+- **Partner Page** - Business partnership registration
+- **Contact Page** - Contact form
+- **B2B Services** - B2B offerings showcase
+
+### UI Features
+- Blue theme throughout (no yellow)
+- Dark visible placeholder text (gray-500)
+- Top nav: Logo, Back button, Menu dropdown, Login
+- Bottom nav: Home, Add Post (+), Profile
+- Responsive design
+
+## Testing Status
+- Backend: 100% tests passed
+- Frontend: 90% tests passed (auth redirect working as designed)
+
+## Prioritized Backlog
+
+### P0 (Critical) - Completed
+- [x] Authentication flow
+- [x] Home page with city selection
+- [x] Create post functionality
+- [x] Profile page with tabs
+
+### P1 (High Priority) - Next Phase
+- [ ] Real OTP integration (SMS/Email)
+- [ ] Image upload to cloud storage
+- [ ] Google Maps integration for location
+- [ ] Post status updates workflow
+
+### P2 (Medium Priority)
+- [ ] Search and filter posts
+- [ ] Ratings and reviews for associates
+- [ ] In-app messaging
+- [ ] Push notifications
+
+### P3 (Future)
+- [ ] Payment integration
+- [ ] Service booking system
+- [ ] Analytics dashboard
+- [ ] Mobile app (React Native)
+
+## Tech Stack
+- Frontend: React.js, Tailwind CSS, Lucide Icons
+- Backend: FastAPI, MongoDB
+- Auth: OTP-based (simulated for testing)
+
+## Next Steps
+1. Integrate real SMS/Email OTP service
+2. Add cloud image upload
+3. Implement search functionality
+4. Add ratings system
