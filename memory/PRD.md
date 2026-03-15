@@ -74,6 +74,8 @@ Build Milanam service marketplace with:
 - Top nav: Logo, Back button, Menu dropdown, Login
 - Bottom nav: Home, Add Post (+), Profile
 - Responsive design
+- **City-specific stats** - Numbers change based on selected city
+- **3 stat cards**: Businesses Registered, Associates Registered, Happy Customers
 
 ## Testing Status
 - Backend: 100% tests passed

@@ -425,17 +425,59 @@ async def delete_business(business_id: str):
 # ============== Stats Routes ==============
 
 @api_router.get("/stats")
-async def get_stats():
-    """Get platform statistics"""
-    businesses_count = await db.businesses.count_documents({})
-    associates_count = await db.associates.count_documents({})
-    posts_count = await db.posts.count_documents({})
+async def get_stats(city: Optional[str] = None):
+    """Get platform statistics, optionally filtered by city"""
     
-    return {
-        "businesses": businesses_count,
-        "associates": associates_count,
-        "posts": posts_count
+    # Base query for city filter
+    query = {"city": city} if city else {}
+    
+    # Get actual counts from database
+    businesses_count = await db.businesses.count_documents(query)
+    associates_count = await db.associates.count_documents(query)
+    customers_count = await db.users.count_documents(query)
+    
+    # Add demo numbers for display purposes (to show activity)
+    # These are base numbers + actual database counts
+    demo_base = {
+        "Mumbai": {"businesses": 127, "associates": 284, "customers": 1520},
+        "Delhi": {"businesses": 156, "associates": 312, "customers": 1890},
+        "Bangalore": {"businesses": 189, "associates": 425, "customers": 2150},
+        "Hyderabad": {"businesses": 98, "associates": 187, "customers": 980},
+        "Chennai": {"businesses": 112, "associates": 234, "customers": 1230},
+        "Kolkata": {"businesses": 87, "associates": 156, "customers": 890},
+        "Pune": {"businesses": 134, "associates": 267, "customers": 1450},
+        "Ahmedabad": {"businesses": 76, "associates": 145, "customers": 720},
+        "Jaipur": {"businesses": 65, "associates": 123, "customers": 650},
+        "Surat": {"businesses": 54, "associates": 98, "customers": 520},
+        "Lucknow": {"businesses": 43, "associates": 87, "customers": 430},
+        "Kanpur": {"businesses": 38, "associates": 72, "customers": 380},
+        "Nagpur": {"businesses": 45, "associates": 89, "customers": 450},
+        "Indore": {"businesses": 52, "associates": 104, "customers": 510},
+        "Thane": {"businesses": 67, "associates": 134, "customers": 680},
+        "Bhopal": {"businesses": 41, "associates": 82, "customers": 410},
+        "Visakhapatnam": {"businesses": 35, "associates": 67, "customers": 350},
+        "Patna": {"businesses": 29, "associates": 54, "customers": 290},
+        "Vadodara": {"businesses": 48, "associates": 96, "customers": 480},
+        "Ghaziabad": {"businesses": 56, "associates": 112, "customers": 560}
     }
+    
+    if city and city in demo_base:
+        # Return city-specific demo numbers + actual counts
+        return {
+            "businesses": demo_base[city]["businesses"] + businesses_count,
+            "associates": demo_base[city]["associates"] + associates_count,
+            "customers": demo_base[city]["customers"] + customers_count
+        }
+    else:
+        # Return total of all cities + actual counts
+        total_businesses = sum(d["businesses"] for d in demo_base.values()) + businesses_count
+        total_associates = sum(d["associates"] for d in demo_base.values()) + associates_count
+        total_customers = sum(d["customers"] for d in demo_base.values()) + customers_count
+        return {
+            "businesses": total_businesses,
+            "associates": total_associates,
+            "customers": total_customers
+        }
 
 # ============== Cities ==============
 

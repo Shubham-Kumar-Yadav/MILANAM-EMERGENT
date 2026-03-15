@@ -661,7 +661,7 @@ const TESTIMONIALS = [
 // Home Page
 const HomePage = () => {
   const [selectedCity, setSelectedCity] = useState("");
-  const [stats, setStats] = useState({ businesses: 127, associates: 284 });
+  const [stats, setStats] = useState({ businesses: 127, associates: 284, customers: 1520 });
   const [posts, setPosts] = useState([]);
   const navigate = useNavigate();
 
@@ -669,13 +669,14 @@ const HomePage = () => {
     const fetchData = async () => {
       try {
         const [statsRes, postsRes] = await Promise.all([
-          axios.get(`${API}/stats`),
+          axios.get(`${API}/stats${selectedCity ? `?city=${selectedCity}` : ""}`),
           axios.get(`${API}/posts${selectedCity ? `?city=${selectedCity}` : ""}`)
         ]);
-        // Use fetched stats or defaults
+        // Use fetched stats
         setStats({
           businesses: statsRes.data.businesses || 127,
-          associates: statsRes.data.associates || 284
+          associates: statsRes.data.associates || 284,
+          customers: statsRes.data.customers || 1520
         });
         setPosts(postsRes.data);
       } catch (e) {
@@ -722,14 +723,18 @@ const HomePage = () => {
         </div>
 
         {/* Stats */}
-        <div className="flex justify-center gap-8 mb-12">
-          <div className="bg-white rounded-2xl shadow-lg p-6 min-w-[180px]">
-            <p className="text-4xl font-bold text-blue-700">{stats.businesses}</p>
-            <p className="text-sm text-gray-600 font-medium">BUSINESSES REGISTERED</p>
+        <div className="flex flex-wrap justify-center gap-4 md:gap-8 mb-12">
+          <div className="bg-white rounded-2xl shadow-lg p-6 min-w-[160px] md:min-w-[180px]">
+            <p className="text-3xl md:text-4xl font-bold text-blue-700">{stats.businesses}</p>
+            <p className="text-xs md:text-sm text-gray-600 font-medium">BUSINESSES REGISTERED</p>
           </div>
-          <div className="bg-white rounded-2xl shadow-lg p-6 min-w-[180px]">
-            <p className="text-4xl font-bold text-blue-700">{stats.associates}</p>
-            <p className="text-sm text-gray-600 font-medium">ASSOCIATES REGISTERED</p>
+          <div className="bg-white rounded-2xl shadow-lg p-6 min-w-[160px] md:min-w-[180px]">
+            <p className="text-3xl md:text-4xl font-bold text-green-600">{stats.associates}</p>
+            <p className="text-xs md:text-sm text-gray-600 font-medium">ASSOCIATES REGISTERED</p>
+          </div>
+          <div className="bg-white rounded-2xl shadow-lg p-6 min-w-[160px] md:min-w-[180px]">
+            <p className="text-3xl md:text-4xl font-bold text-orange-500">{stats.customers}</p>
+            <p className="text-xs md:text-sm text-gray-600 font-medium">HAPPY CUSTOMERS</p>
           </div>
         </div>
       </div>
