@@ -699,7 +699,7 @@ const HomePage = () => {
             PARTNER WITH US
           </button>
           <button 
-            onClick={() => navigate("/register-associate")}
+            onClick={() => navigate("/hire-associate")}
             className="px-8 py-3 bg-white text-blue-700 font-bold rounded-full border-2 border-blue-700 hover:bg-blue-50 transition-colors shadow-lg"
             data-testid="hire-associate-button"
           >
@@ -1484,60 +1484,310 @@ const ContactPage = () => {
   );
 };
 
+// Hire Associate Page (For Customers)
+const HireAssociatePage = () => {
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [associates, setAssociates] = useState([]);
+  const [selectedCity, setSelectedCity] = useState("");
+  const [selectedService, setSelectedService] = useState("");
+
+  const serviceOptions = [
+    "Plumbing", "Electrical", "Carpentry", "Painting", "Cleaning",
+    "AC Repair", "Appliance Repair", "Moving & Packing", "Gardening", "Construction", "Mechanic", "Salon"
+  ];
+
+  useEffect(() => {
+    const fetchAssociates = async () => {
+      try {
+        let url = `${API}/associates`;
+        const params = [];
+        if (selectedCity) params.push(`city=${selectedCity}`);
+        if (selectedService) params.push(`service=${selectedService}`);
+        if (params.length > 0) url += `?${params.join("&")}`;
+        
+        const res = await axios.get(url);
+        setAssociates(res.data);
+      } catch (e) {
+        console.error("Error fetching associates:", e);
+      }
+    };
+    fetchAssociates();
+  }, [selectedCity, selectedService]);
+
+  const handleHireClick = () => {
+    if (!isAuthenticated) {
+      navigate("/login?redirect=hire");
+    } else {
+      navigate("/profile");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="hire-associate-page">
+      {/* Hero */}
+      <div className="bg-gradient-to-r from-blue-700 to-blue-900 text-white py-12 px-4">
+        <div className="max-w-4xl mx-auto text-center">
+          <h1 className="text-3xl md:text-4xl font-bold mb-4">Hire Verified Associates</h1>
+          <p className="text-blue-100 text-lg">
+            Find trusted professionals for all your service needs
+          </p>
+          {!isAuthenticated && (
+            <button
+              onClick={() => navigate("/login")}
+              className="mt-6 px-8 py-3 bg-white text-blue-700 font-bold rounded-full hover:bg-blue-50 transition-colors"
+              data-testid="customer-signup-button"
+            >
+              Sign Up as Customer
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="max-w-6xl mx-auto px-4 py-8">
+        <div className="bg-white rounded-2xl shadow-md p-6 mb-8">
+          <h2 className="text-lg font-bold text-blue-900 mb-4">Find Associates</h2>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Select City</label>
+              <CitySelect value={selectedCity} onChange={setSelectedCity} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Select Service</label>
+              <select
+                value={selectedService}
+                onChange={(e) => setSelectedService(e.target.value)}
+                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
+                data-testid="service-filter"
+              >
+                <option value="">All Services</option>
+                {serviceOptions.map((service) => (
+                  <option key={service} value={service}>{service}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Associates List */}
+        <h2 className="text-2xl font-bold text-blue-900 mb-6">Available Associates ({associates.length})</h2>
+        
+        {associates.length === 0 ? (
+          <div className="bg-white rounded-2xl shadow-md p-8 text-center">
+            <p className="text-gray-500">No associates found. Try different filters or check back later.</p>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {associates.map((assoc) => (
+              <div key={assoc.id} className="bg-white rounded-2xl shadow-md p-6 hover:shadow-lg transition-shadow">
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+                    <User className="w-7 h-7 text-blue-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-blue-900">{assoc.name}</h3>
+                    <p className="text-sm text-gray-500 flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      {assoc.city}
+                    </p>
+                  </div>
+                  {assoc.verified && (
+                    <span className="ml-auto px-2 py-1 bg-green-100 text-green-700 text-xs font-medium rounded-full">
+                      Verified
+                    </span>
+                  )}
+                </div>
+                
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {assoc.services?.slice(0, 4).map((service, idx) => (
+                    <span key={idx} className="px-3 py-1 bg-blue-50 text-blue-700 text-xs rounded-full">
+                      {service}
+                    </span>
+                  ))}
+                </div>
+                
+                {assoc.experience && (
+                  <p className="text-sm text-gray-600 mb-4">
+                    <span className="font-medium">Experience:</span> {assoc.experience}
+                  </p>
+                )}
+                
+                <button
+                  onClick={handleHireClick}
+                  className="w-full py-3 bg-blue-700 text-white font-medium rounded-xl hover:bg-blue-800 transition-colors"
+                  data-testid={`hire-${assoc.id}`}
+                >
+                  Contact to Hire
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 // B2B Services Page
 const B2BServicesPage = () => {
   const navigate = useNavigate();
 
-  const services = [
-    {
-      title: "Bulk Hiring",
-      description: "Find multiple skilled professionals for your large-scale projects",
-      icon: Briefcase,
-    },
-    {
-      title: "Corporate Partnerships",
-      description: "Partner with us for exclusive corporate deals and benefits",
-      icon: Building2,
-    },
-    {
-      title: "Dedicated Support",
-      description: "Get priority support and dedicated account manager",
-      icon: Phone,
-    },
+  const workforceServices = [
+    "Construction & Infrastructure",
+    "Manufacturing & Engineering",
+    "Facility Management",
+    "Logistics & Warehousing",
+    "Hospitality & Maintenance",
+    "Agriculture & Seasonal Work"
+  ];
+
+  const contractDurations = ["15 Days", "1 Month", "3 Months", "6 Months", "8 Months"];
+
+  const trustFeatures = [
+    { icon: "✅", title: "No Commissions from Workers", desc: "100% of wages go to workers — no hidden cuts." },
+    { icon: "🧾", title: "Transparent Pricing", desc: "Affordable, contract-based, and clearly defined terms." },
+    { icon: "🧍‍♂️", title: "Verified Workforce", desc: "Every worker is background-checked and identity-verified." },
+    { icon: "🛡️", title: "Insurance & Safety", desc: "Workers are insured during their tenure." },
+    { icon: "🏭", title: "Certified Experience", desc: "Each worker gets certified for employment history and performance." },
+    { icon: "🔄", title: "Guaranteed Continuity", desc: "We ensure 12 months of regular work across industries for our workforce." },
   ];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="b2b-services-page">
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="text-center mb-12">
-          <h1 className="text-3xl font-bold text-blue-900 mb-4">B2B Services</h1>
-          <p className="text-gray-600 max-w-2xl mx-auto">
-            Empower your business with our comprehensive B2B solutions. Connect with verified professionals and streamline your operations.
+      {/* Hero Section */}
+      <div className="bg-gradient-to-r from-blue-700 to-blue-900 text-white py-16 px-4">
+        <div className="max-w-4xl mx-auto text-center">
+          <h1 className="text-3xl md:text-5xl font-black mb-6 leading-tight">
+            Reliable Workforce Solutions for Every Industry
+          </h1>
+          <p className="text-xl text-blue-100 leading-relaxed">
+            Connecting organizations with verified skilled, semi-skilled,<br />
+            and unskilled workers — affordably, efficiently,<br />
+            and transparently
+          </p>
+        </div>
+      </div>
+
+      {/* About Section */}
+      <div className="max-w-4xl mx-auto px-4 py-12">
+        <div className="bg-white rounded-2xl shadow-lg p-8 mb-8">
+          <p className="text-lg text-gray-700 leading-relaxed mb-6">
+            At <span className="font-bold text-blue-700">Milanam Workforce Solutions</span>, we bridge the gap between organizations in need of reliable manpower and skilled individuals seeking fair employment opportunities.
+          </p>
+          <p className="text-lg text-gray-700 leading-relaxed mb-8">
+            Our mission is simple — to empower industries with dependable human resources while ensuring ethical treatment, fair pay, and year-round opportunities for workers.
+          </p>
+          
+          <h3 className="text-xl font-bold text-blue-900 mb-4">Why We Exist:</h3>
+          <ul className="space-y-3 text-gray-700">
+            <li className="flex items-start gap-3">
+              <span className="text-blue-600 font-bold">•</span>
+              Organizations often struggle to find trustworthy labour suppliers.
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="text-blue-600 font-bold">•</span>
+              Workers face exploitation and irregular work.
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="text-blue-600 font-bold">•</span>
+              We solve both problems with transparency and verified contracting.
+            </li>
+          </ul>
+        </div>
+
+        {/* What We Offer */}
+        <div className="bg-white rounded-2xl shadow-lg p-8 mb-8">
+          <h2 className="text-2xl font-bold text-blue-900 mb-6">What We Offer</h2>
+          <p className="text-gray-700 mb-6">
+            We supply skilled, semi-skilled, and unskilled labour across various domains:
+          </p>
+          <div className="grid md:grid-cols-2 gap-4 mb-8">
+            {workforceServices.map((service, idx) => (
+              <div key={idx} className="flex items-center gap-3 bg-blue-50 rounded-lg p-3">
+                <div className="w-8 h-8 bg-blue-700 rounded-full flex items-center justify-center text-white font-bold text-sm">
+                  {idx + 1}
+                </div>
+                <span className="text-gray-800 font-medium">{service}</span>
+              </div>
+            ))}
+          </div>
+
+          <h3 className="text-xl font-bold text-blue-900 mb-4">Contract Durations Available:</h3>
+          <div className="flex flex-wrap gap-3 mb-8">
+            {contractDurations.map((duration, idx) => (
+              <span key={idx} className="px-4 py-2 bg-blue-100 text-blue-800 rounded-full font-medium">
+                {duration}
+              </span>
+            ))}
+          </div>
+
+          <div className="bg-blue-50 rounded-xl p-6">
+            <h3 className="text-lg font-bold text-blue-900 mb-3">Contract Extension Policy:</h3>
+            <ul className="space-y-2 text-gray-700">
+              <li className="flex items-start gap-2">
+                <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                Extensions must be informed 15 days prior to expiry.
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                No additional base charges for extension.
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                If extended, 5% of per-day wage per worker applies as an extension handling charge.
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Why Organizations Trust Milanam */}
+        <div className="bg-white rounded-2xl shadow-lg p-8 mb-8">
+          <h2 className="text-2xl font-bold text-blue-900 mb-6">Why Organizations Trust Milanam</h2>
+          <div className="grid md:grid-cols-2 gap-4">
+            {trustFeatures.map((feature, idx) => (
+              <div key={idx} className="flex items-start gap-4 p-4 bg-gradient-to-r from-blue-50 to-white rounded-xl">
+                <span className="text-2xl">{feature.icon}</span>
+                <div>
+                  <h4 className="font-bold text-blue-900">{feature.title}</h4>
+                  <p className="text-sm text-gray-600">{feature.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-gray-700 text-center italic">
+            Our ethical approach ensures organizations get reliable manpower while workers enjoy fair treatment and job security.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6 mb-12">
-          {services.map((service, idx) => {
-            const Icon = service.icon;
-            return (
-              <div key={idx} className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow">
-                <div className="w-14 h-14 bg-blue-100 rounded-xl flex items-center justify-center mb-4">
-                  <Icon className="w-7 h-7 text-blue-700" />
-                </div>
-                <h3 className="text-lg font-bold text-blue-900 mb-2">{service.title}</h3>
-                <p className="text-gray-600 text-sm">{service.description}</p>
-              </div>
-            );
-          })}
-        </div>
+        {/* Contact Section */}
+        <div className="bg-gradient-to-r from-blue-700 to-blue-900 rounded-2xl shadow-lg p-8 text-white text-center">
+          <h2 className="text-2xl font-bold mb-4">Let's Work Together</h2>
+          <p className="text-blue-100 mb-6">
+            Looking to hire skilled or unskilled labour for your project or organization?
+          </p>
+          
+          <div className="flex flex-col md:flex-row justify-center gap-6 mb-6">
+            <a href="https://wa.me/919759266324" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 text-lg">
+              <Phone className="w-5 h-5" />
+              <span>WhatsApp: +91-9759266324</span>
+            </a>
+            <a href="mailto:shubham@milanam.com" className="flex items-center justify-center gap-2 text-lg">
+              <Mail className="w-5 h-5" />
+              <span>Email: shubham@milanam.com</span>
+            </a>
+          </div>
+          
+          <p className="text-blue-200 text-sm mb-8">
+            We'll share quotations and worker profiles based on your requirements within 72 hours.
+          </p>
 
-        <div className="text-center">
           <button
             onClick={() => navigate("/contact")}
-            className="px-8 py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors"
+            className="px-8 py-4 bg-white text-blue-700 font-bold rounded-xl hover:bg-blue-50 transition-colors"
             data-testid="b2b-contact-button"
           >
-            Contact Us for B2B Solutions
+            Contact Us
           </button>
         </div>
       </div>
@@ -1968,6 +2218,7 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/register-associate" element={<RegisterAssociatePage />} />
+            <Route path="/hire-associate" element={<HireAssociatePage />} />
             <Route path="/partner" element={<PartnerPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/b2b-services" element={<B2BServicesPage />} />

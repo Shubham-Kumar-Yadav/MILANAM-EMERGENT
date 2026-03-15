@@ -79,6 +79,17 @@ Build Milanam service marketplace with:
 - Backend: 100% tests passed
 - Frontend: 90% tests passed (auth redirect working as designed)
 
+## Demo Accounts (for testing)
+| Type | Phone | Name | City |
+|------|-------|------|------|
+| Business Partner | 1111111111 | Krishna Constructions | Mumbai |
+| Business Partner | 2222222222 | Sharma Electricals | Delhi |
+| Associate | 3333333333 | Suresh Yadav | Mumbai |
+| Associate | 4444444444 | Manoj Singh | Delhi |
+| Customer | 5555555555 | Priya Mehta | Mumbai |
+
+**Note:** Use OTP `123456` for all demo logins
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - Completed

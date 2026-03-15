@@ -38,6 +38,7 @@ class UserCreate(BaseModel):
     email: Optional[str] = None
     phone: str
     city: str
+    user_type: str = "customer"  # customer, business, associate
     photo_url: Optional[str] = None
 
 class User(BaseModel):
@@ -47,6 +48,7 @@ class User(BaseModel):
     email: Optional[str] = None
     phone: str
     city: str
+    user_type: str = "customer"  # customer, business, associate
     photo_url: Optional[str] = "https://api.dicebear.com/7.x/avataaars/svg?seed=default"
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -448,6 +450,114 @@ INDIAN_CITIES = [
 async def get_cities():
     """Get list of available cities"""
     return {"cities": INDIAN_CITIES}
+
+# ============== Seed Demo Data ==============
+
+@api_router.post("/seed-demo-data")
+async def seed_demo_data():
+    """Seed demo accounts for testing"""
+    
+    # Demo Business Partners (Partner with us) - 1111111111, 2222222222
+    business_partners = [
+        {
+            "id": str(uuid.uuid4()),
+            "business_name": "Krishna Constructions",
+            "owner_name": "Ramesh Sharma",
+            "phone": "1111111111",
+            "email": "ramesh@krishnaconstructions.com",
+            "city": "Mumbai",
+            "category": "Construction",
+            "description": "Leading construction company with 15+ years experience",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "business_name": "Sharma Electricals",
+            "owner_name": "Vijay Kumar",
+            "phone": "2222222222",
+            "email": "vijay@sharmaelectricals.com",
+            "city": "Delhi",
+            "category": "Electrical",
+            "description": "Professional electrical services for residential and commercial",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    # Demo Associates (Register as associate) - 3333333333, 4444444444
+    associates = [
+        {
+            "id": str(uuid.uuid4()),
+            "name": "Suresh Yadav",
+            "phone": "3333333333",
+            "email": "suresh.yadav@email.com",
+            "city": "Mumbai",
+            "services": ["Plumbing", "Painting", "Carpentry"],
+            "experience": "8 years",
+            "description": "Experienced plumber and painter, available for all types of residential work",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "name": "Manoj Singh",
+            "phone": "4444444444",
+            "email": "manoj.singh@email.com",
+            "city": "Delhi",
+            "services": ["Electrician", "AC Repair", "Appliance Repair"],
+            "experience": "10 years",
+            "description": "Certified electrician with expertise in home and industrial electrical work",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    # Demo Customer (Hire associate) - 5555555555
+    customers = [
+        {
+            "id": str(uuid.uuid4()),
+            "name": "Priya Mehta",
+            "phone": "5555555555",
+            "email": "priya.mehta@email.com",
+            "city": "Mumbai",
+            "user_type": "customer",
+            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=priya",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    # Insert data (skip if already exists)
+    results = {"businesses": 0, "associates": 0, "customers": 0}
+    
+    for bp in business_partners:
+        existing = await db.businesses.find_one({"phone": bp["phone"]})
+        if not existing:
+            await db.businesses.insert_one(bp)
+            results["businesses"] += 1
+    
+    for assoc in associates:
+        existing = await db.associates.find_one({"phone": assoc["phone"]})
+        if not existing:
+            await db.associates.insert_one(assoc)
+            results["associates"] += 1
+    
+    for cust in customers:
+        existing = await db.users.find_one({"phone": cust["phone"]})
+        if not existing:
+            await db.users.insert_one(cust)
+            results["customers"] += 1
+    
+    return {
+        "success": True,
+        "message": "Demo data seeded successfully",
+        "created": results,
+        "demo_accounts": {
+            "business_partners": ["1111111111", "2222222222"],
+            "associates": ["3333333333", "4444444444"],
+            "customers": ["5555555555"]
+        }
+    }
 
 # Root endpoint
 @api_router.get("/")
