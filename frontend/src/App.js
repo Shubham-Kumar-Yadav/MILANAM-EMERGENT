@@ -2,7 +2,7 @@ import { useState, useEffect, createContext, useContext } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2 } from "lucide-react";
+import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -17,19 +17,31 @@ const AuthProvider = ({ children }) => {
     const saved = localStorage.getItem("milanam_user");
     return saved ? JSON.parse(saved) : null;
   });
+  const [userType, setUserType] = useState(() => {
+    return localStorage.getItem("milanam_user_type") || "customer";
+  });
 
-  const login = (userData) => {
+  const login = (userData, type = "customer") => {
+    setUser(userData);
+    setUserType(type);
+    localStorage.setItem("milanam_user", JSON.stringify(userData));
+    localStorage.setItem("milanam_user_type", type);
+  };
+
+  const updateUser = (userData) => {
     setUser(userData);
     localStorage.setItem("milanam_user", JSON.stringify(userData));
   };
 
   const logout = () => {
     setUser(null);
+    setUserType("customer");
     localStorage.removeItem("milanam_user");
+    localStorage.removeItem("milanam_user_type");
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, userType, login, logout, updateUser, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );
@@ -458,16 +470,33 @@ const LoginPage = () => {
     setLoading(true);
     setError("");
     try {
-      const res = await axios.post(`${API}/auth/verify-otp`, { 
-        phone_or_email: phoneOrEmail, 
-        otp 
-      });
+      // First check what type of user this is
+      const userCheck = await axios.get(`${API}/auth/user-by-phone/${phoneOrEmail}`);
       
-      if (res.data.is_new_user) {
-        setStep("register");
+      if (userCheck.data.found) {
+        // Existing user - verify OTP
+        const res = await axios.post(`${API}/auth/verify-otp`, { 
+          phone_or_email: phoneOrEmail, 
+          otp 
+        });
+        
+        if (res.data.success) {
+          login(userCheck.data.data, userCheck.data.type);
+          navigate("/profile");
+        }
       } else {
-        login(res.data.user);
-        navigate("/");
+        // New user - verify OTP then register
+        const res = await axios.post(`${API}/auth/verify-otp`, { 
+          phone_or_email: phoneOrEmail, 
+          otp 
+        });
+        
+        if (res.data.is_new_user) {
+          setStep("register");
+        } else {
+          login(res.data.user, "customer");
+          navigate("/");
+        }
       }
     } catch (err) {
       setError("Invalid OTP. Use 123456 for testing.");
@@ -894,9 +923,10 @@ const HomePage = () => {
 
 // Profile Page
 const ProfilePage = () => {
-  const { user } = useAuth();
+  const { user, userType, updateUser } = useAuth();
   const [activeTab, setActiveTab] = useState("sub-home");
   const [posts, setPosts] = useState([]);
+  const [showEditModal, setShowEditModal] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -912,8 +942,10 @@ const ProfilePage = () => {
           "scheduled": "scheduled",
           "followups": "completed"
         };
-        const res = await axios.get(`${API}/posts/user/${user.id}?status=${statusMap[activeTab]}`);
-        setPosts(res.data);
+        if (user.id) {
+          const res = await axios.get(`${API}/posts/user/${user.id}?status=${statusMap[activeTab]}`);
+          setPosts(res.data);
+        }
       } catch (e) {
         console.error("Error fetching posts:", e);
       }
@@ -929,37 +961,77 @@ const ProfilePage = () => {
     { id: "followups", label: "Followups", icon: ClipboardList },
   ];
 
+  // Get display name based on user type
+  const displayName = userType === "business" ? user.business_name || user.owner_name : user.name;
+  const displaySubtitle = userType === "business" ? user.owner_name : null;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 pt-20 pb-24" data-testid="profile-page">
       {/* Profile Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white py-8 px-4">
-        <div className="max-w-2xl mx-auto flex items-center gap-6">
-          <div className="w-24 h-24 rounded-full bg-white/20 backdrop-blur overflow-hidden border-4 border-white/50">
-            <img 
-              src={user.photo_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`} 
-              alt={user.name}
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold">{user.name}</h1>
-            <p className="text-blue-100 flex items-center gap-2 mt-1">
-              <MapPin className="w-4 h-4" />
-              {user.city}
-            </p>
-            {user.phone && (
+        <div className="max-w-2xl mx-auto">
+          <div className="flex items-center gap-6">
+            <div className="w-24 h-24 rounded-full bg-white/20 backdrop-blur overflow-hidden border-4 border-white/50">
+              <img 
+                src={user.photo_url || user.shop_photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${displayName}`} 
+                alt={displayName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold">{displayName}</h1>
+                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                  userType === "business" ? "bg-purple-500" :
+                  userType === "associate" ? "bg-green-500" : "bg-blue-500"
+                }`}>
+                  {userType === "business" ? "Business" : userType === "associate" ? "Associate" : "Customer"}
+                </span>
+              </div>
+              {displaySubtitle && (
+                <p className="text-blue-200 text-sm">Owner: {displaySubtitle}</p>
+              )}
               <p className="text-blue-100 flex items-center gap-2 mt-1">
-                <Phone className="w-4 h-4" />
-                {user.phone}
+                <MapPin className="w-4 h-4" />
+                {user.city}
               </p>
-            )}
-            {user.email && (
-              <p className="text-blue-100 flex items-center gap-2 mt-1">
-                <Mail className="w-4 h-4" />
-                {user.email}
-              </p>
-            )}
+              {user.phone && (
+                <p className="text-blue-100 flex items-center gap-2 mt-1">
+                  <Phone className="w-4 h-4" />
+                  {user.phone}
+                </p>
+              )}
+            </div>
+            <button
+              onClick={() => setShowEditModal(true)}
+              className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
+              data-testid="edit-profile-button"
+            >
+              <Edit className="w-5 h-5" />
+            </button>
           </div>
+          
+          {/* Additional info based on user type */}
+          {userType === "associate" && user.services && user.services.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {user.services.map((service, idx) => (
+                <span key={idx} className="px-3 py-1 bg-white/20 rounded-full text-sm">
+                  {service}
+                </span>
+              ))}
+            </div>
+          )}
+          
+          {userType === "business" && user.category && (
+            <div className="mt-4">
+              <span className="px-3 py-1 bg-white/20 rounded-full text-sm">
+                {user.category}
+              </span>
+              {user.year_of_establishment && (
+                <span className="ml-2 text-blue-200 text-sm">Est. {user.year_of_establishment}</span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1024,6 +1096,476 @@ const ProfilePage = () => {
             ))}
           </div>
         )}
+      </div>
+
+      {/* Edit Profile Modal */}
+      {showEditModal && (
+        <EditProfileModal 
+          user={user} 
+          userType={userType} 
+          onClose={() => setShowEditModal(false)}
+          onUpdate={updateUser}
+        />
+      )}
+    </div>
+  );
+};
+
+// Edit Profile Modal - Handles all 3 user types
+const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
+  const [formData, setFormData] = useState(user);
+  const [loading, setLoading] = useState(false);
+  const [activeSection, setActiveSection] = useState("basic");
+
+  const serviceOptions = [
+    "Plumbing", "Electrical", "Carpentry", "Painting", "Cleaning",
+    "AC Repair", "Appliance Repair", "Moving & Packing", "Gardening", "Construction", "Mechanic", "Salon", "Deep Cleaning", "Other"
+  ];
+
+  const handleServiceToggle = (service) => {
+    const currentServices = formData.services || [];
+    if (currentServices.includes(service)) {
+      setFormData({ ...formData, services: currentServices.filter(s => s !== service) });
+    } else {
+      setFormData({ ...formData, services: [...currentServices, service] });
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    
+    try {
+      let endpoint;
+      if (userType === "business") {
+        endpoint = `${API}/businesses/by-phone/${user.phone}`;
+      } else if (userType === "associate") {
+        endpoint = `${API}/associates/by-phone/${user.phone}`;
+      } else {
+        endpoint = `${API}/auth/user/${user.id}`;
+      }
+      
+      const res = await axios.put(endpoint, formData);
+      const updatedData = res.data.user || res.data.associate || res.data.business;
+      onUpdate(updatedData);
+      alert("Profile updated successfully!");
+      onClose();
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      alert("Failed to update profile");
+    }
+    setLoading(false);
+  };
+
+  const sections = userType === "customer" 
+    ? [{ id: "basic", label: "Basic Info" }]
+    : userType === "associate"
+    ? [
+        { id: "basic", label: "Basic Info" },
+        { id: "services", label: "Services" },
+        { id: "documents", label: "Documents" },
+        { id: "bank", label: "Bank Details" }
+      ]
+    : [
+        { id: "basic", label: "Basic Info" },
+        { id: "business", label: "Business Details" },
+        { id: "documents", label: "Documents" },
+        { id: "bank", label: "Bank Details" }
+      ];
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" data-testid="edit-profile-modal">
+      <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl">
+        <div className="sticky top-0 bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
+          <h2 className="text-xl font-bold">Edit Profile</h2>
+          <button onClick={onClose} className="p-1 hover:bg-blue-600 rounded-full transition-colors">
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        {/* Section Tabs */}
+        <div className="border-b border-gray-200 px-6 pt-4 flex gap-2 overflow-x-auto">
+          {sections.map((section) => (
+            <button
+              key={section.id}
+              onClick={() => setActiveSection(section.id)}
+              className={`px-4 py-2 rounded-t-lg font-medium text-sm whitespace-nowrap transition-colors ${
+                activeSection === section.id
+                  ? "bg-blue-50 text-blue-700 border-b-2 border-blue-700"
+                  : "text-gray-600 hover:bg-gray-50"
+              }`}
+            >
+              {section.label}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto max-h-[60vh]">
+          {/* Basic Info Section - All Users */}
+          {activeSection === "basic" && (
+            <div className="space-y-4">
+              <h3 className="font-bold text-blue-900 mb-4 flex items-center gap-2">
+                <User className="w-5 h-5" />
+                Basic Information
+              </h3>
+              
+              {userType === "business" ? (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Business Name *</label>
+                    <input
+                      type="text"
+                      value={formData.business_name || ""}
+                      onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
+                      className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                      placeholder="Enter business name"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Owner Name *</label>
+                    <input
+                      type="text"
+                      value={formData.owner_name || ""}
+                      onChange={(e) => setFormData({ ...formData, owner_name: e.target.value })}
+                      className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                      placeholder="Enter owner name"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
+                  <input
+                    type="text"
+                    value={formData.name || ""}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                    placeholder="Enter your full name"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
+                <CitySelect 
+                  value={formData.city || ""}
+                  onChange={(city) => setFormData({ ...formData, city })}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  {userType === "business" ? "Primary Contact *" : "Contact Number"}
+                </label>
+                <input
+                  type="tel"
+                  value={userType === "business" ? (formData.primary_contact || formData.phone || "") : (formData.phone || "")}
+                  onChange={(e) => setFormData({ 
+                    ...formData, 
+                    [userType === "business" ? "primary_contact" : "phone"]: e.target.value 
+                  })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Enter contact number"
+                />
+              </div>
+
+              {userType === "business" && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Secondary Contact</label>
+                  <input
+                    type="tel"
+                    value={formData.secondary_contact || ""}
+                    onChange={(e) => setFormData({ ...formData, secondary_contact: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                    placeholder="Enter secondary contact"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                <input
+                  type="email"
+                  value={formData.email || ""}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Enter email address"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Full Address</label>
+                <textarea
+                  value={formData.full_address || ""}
+                  onChange={(e) => setFormData({ ...formData, full_address: e.target.value })}
+                  rows={3}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all resize-none placeholder:text-gray-500"
+                  placeholder="Enter complete address"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Profile Photo URL</label>
+                <input
+                  type="text"
+                  value={formData.photo_url || ""}
+                  onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Enter image URL"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Services Section - Associates Only */}
+          {activeSection === "services" && userType === "associate" && (
+            <div className="space-y-4">
+              <h3 className="font-bold text-blue-900 mb-4 flex items-center gap-2">
+                <Briefcase className="w-5 h-5" />
+                Services & Experience
+              </h3>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Services Offered</label>
+                <div className="flex flex-wrap gap-2">
+                  {serviceOptions.map((service) => (
+                    <button
+                      key={service}
+                      type="button"
+                      onClick={() => handleServiceToggle(service)}
+                      className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                        (formData.services || []).includes(service)
+                          ? "bg-blue-700 text-white"
+                          : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                      }`}
+                    >
+                      {service}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Experience</label>
+                <input
+                  type="text"
+                  value={formData.experience || ""}
+                  onChange={(e) => setFormData({ ...formData, experience: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="e.g., 5 years"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Service Range (KM)</label>
+                <input
+                  type="number"
+                  value={formData.service_range_km || ""}
+                  onChange={(e) => setFormData({ ...formData, service_range_km: parseInt(e.target.value) || null })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="e.g., 10"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">About Your Services</label>
+                <textarea
+                  value={formData.description || ""}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  rows={4}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all resize-none placeholder:text-gray-500"
+                  placeholder="Describe your skills and experience"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Business Details Section - Business Only */}
+          {activeSection === "business" && userType === "business" && (
+            <div className="space-y-4">
+              <h3 className="font-bold text-blue-900 mb-4 flex items-center gap-2">
+                <Building2 className="w-5 h-5" />
+                Business Details
+              </h3>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Business Category</label>
+                <select
+                  value={formData.category || ""}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all"
+                >
+                  <option value="">Select category</option>
+                  {["Retail", "Restaurant", "Healthcare", "Education", "Real Estate", "Manufacturing", "IT Services", "Construction", "Transportation", "Electrical", "Plumbing", "Other"].map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Year of Establishment</label>
+                <input
+                  type="number"
+                  value={formData.year_of_establishment || ""}
+                  onChange={(e) => setFormData({ ...formData, year_of_establishment: parseInt(e.target.value) || null })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="e.g., 2015"
+                  min="1900"
+                  max={new Date().getFullYear()}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Service Range (KM)</label>
+                <input
+                  type="number"
+                  value={formData.service_range_km || ""}
+                  onChange={(e) => setFormData({ ...formData, service_range_km: parseInt(e.target.value) || null })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="e.g., 25"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Google Maps Pin Location URL</label>
+                <input
+                  type="text"
+                  value={formData.map_pin_location || ""}
+                  onChange={(e) => setFormData({ ...formData, map_pin_location: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Paste Google Maps link"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Shop Photo URL</label>
+                <input
+                  type="text"
+                  value={formData.shop_photo || ""}
+                  onChange={(e) => setFormData({ ...formData, shop_photo: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Enter shop photo URL"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Business Description</label>
+                <textarea
+                  value={formData.description || ""}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  rows={4}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all resize-none placeholder:text-gray-500"
+                  placeholder="Describe your business"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Documents Section - Associates & Business */}
+          {activeSection === "documents" && (userType === "associate" || userType === "business") && (
+            <div className="space-y-4">
+              <h3 className="font-bold text-blue-900 mb-4 flex items-center gap-2">
+                <FileText className="w-5 h-5" />
+                Documents & Verification
+              </h3>
+
+              {userType === "associate" && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Aadhar Number</label>
+                    <input
+                      type="text"
+                      value={formData.aadhar_number || ""}
+                      onChange={(e) => setFormData({ ...formData, aadhar_number: e.target.value })}
+                      className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                      placeholder="Enter 12-digit Aadhar number"
+                      maxLength={12}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">PAN Number</label>
+                    <input
+                      type="text"
+                      value={formData.pan_number || ""}
+                      onChange={(e) => setFormData({ ...formData, pan_number: e.target.value.toUpperCase() })}
+                      className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                      placeholder="Enter PAN number"
+                      maxLength={10}
+                    />
+                  </div>
+                </>
+              )}
+
+              {userType === "business" && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Shop Registration Certificate URL</label>
+                  <input
+                    type="text"
+                    value={formData.shop_registration_certificate || ""}
+                    onChange={(e) => setFormData({ ...formData, shop_registration_certificate: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                    placeholder="Enter document URL"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Bank Details Section - Associates & Business */}
+          {activeSection === "bank" && (userType === "associate" || userType === "business") && (
+            <div className="space-y-4">
+              <h3 className="font-bold text-blue-900 mb-4 flex items-center gap-2">
+                <CreditCard className="w-5 h-5" />
+                Bank Account Details
+              </h3>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Bank Name</label>
+                <input
+                  type="text"
+                  value={formData.bank_name || ""}
+                  onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Enter bank name"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Account Number</label>
+                <input
+                  type="text"
+                  value={formData.bank_account_number || ""}
+                  onChange={(e) => setFormData({ ...formData, bank_account_number: e.target.value })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Enter account number"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">IFSC Code</label>
+                <input
+                  type="text"
+                  value={formData.bank_ifsc || ""}
+                  onChange={(e) => setFormData({ ...formData, bank_ifsc: e.target.value.toUpperCase() })}
+                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
+                  placeholder="Enter IFSC code"
+                  maxLength={11}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 pt-4 border-t border-gray-200">
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors disabled:opacity-50"
+            >
+              {loading ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

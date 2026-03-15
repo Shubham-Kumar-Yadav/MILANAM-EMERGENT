@@ -50,7 +50,15 @@ class User(BaseModel):
     city: str
     user_type: str = "customer"  # customer, business, associate
     photo_url: Optional[str] = "https://api.dicebear.com/7.x/avataaars/svg?seed=default"
+    full_address: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+    city: Optional[str] = None
+    photo_url: Optional[str] = None
+    full_address: Optional[str] = None
 
 class LoginRequest(BaseModel):
     phone_or_email: str
@@ -100,11 +108,33 @@ class Associate(BaseModel):
     phone: str
     email: Optional[str] = None
     city: str
+    photo_url: Optional[str] = "https://api.dicebear.com/7.x/avataaars/svg?seed=default"
     services: List[str] = []
     experience: Optional[str] = None
     description: Optional[str] = None
+    service_range_km: Optional[int] = None
+    aadhar_number: Optional[str] = None
+    pan_number: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_ifsc: Optional[str] = None
+    bank_name: Optional[str] = None
     verified: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class AssociateUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+    city: Optional[str] = None
+    photo_url: Optional[str] = None
+    services: Optional[List[str]] = None
+    experience: Optional[str] = None
+    description: Optional[str] = None
+    service_range_km: Optional[int] = None
+    aadhar_number: Optional[str] = None
+    pan_number: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_ifsc: Optional[str] = None
+    bank_name: Optional[str] = None
 
 class BusinessRegister(BaseModel):
     business_name: str
@@ -121,12 +151,42 @@ class Business(BaseModel):
     business_name: str
     owner_name: str
     phone: str
+    primary_contact: Optional[str] = None
+    secondary_contact: Optional[str] = None
     email: Optional[str] = None
     city: str
+    full_address: Optional[str] = None
     category: str
     description: Optional[str] = None
+    service_range_km: Optional[int] = None
+    shop_registration_certificate: Optional[str] = None
+    map_pin_location: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_ifsc: Optional[str] = None
+    bank_name: Optional[str] = None
+    shop_photo: Optional[str] = None
+    year_of_establishment: Optional[int] = None
     verified: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class BusinessUpdate(BaseModel):
+    business_name: Optional[str] = None
+    owner_name: Optional[str] = None
+    primary_contact: Optional[str] = None
+    secondary_contact: Optional[str] = None
+    email: Optional[str] = None
+    city: Optional[str] = None
+    full_address: Optional[str] = None
+    category: Optional[str] = None
+    description: Optional[str] = None
+    service_range_km: Optional[int] = None
+    shop_registration_certificate: Optional[str] = None
+    map_pin_location: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_ifsc: Optional[str] = None
+    bank_name: Optional[str] = None
+    shop_photo: Optional[str] = None
+    year_of_establishment: Optional[int] = None
 
 class ContactForm(BaseModel):
     name: str
@@ -187,6 +247,41 @@ async def get_user(user_id: str):
     if isinstance(user.get('created_at'), str):
         user['created_at'] = datetime.fromisoformat(user['created_at'])
     return user
+
+@api_router.put("/auth/user/{user_id}")
+async def update_user(user_id: str, update_data: UserUpdate):
+    """Update user profile"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="No data to update")
+    
+    result = await db.users.update_one({"id": user_id}, {"$set": update_dict})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    updated_user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    return {"success": True, "user": updated_user}
+
+@api_router.get("/auth/user-by-phone/{phone}")
+async def get_user_by_phone(phone: str):
+    """Get user by phone number - checks business and associate first"""
+    
+    # Check if it's a business first (Partner with us)
+    business = await db.businesses.find_one({"phone": phone}, {"_id": 0})
+    if business:
+        return {"found": True, "type": "business", "data": business}
+    
+    # Check if it's an associate (Register as associate)
+    associate = await db.associates.find_one({"phone": phone}, {"_id": 0})
+    if associate:
+        return {"found": True, "type": "associate", "data": associate}
+    
+    # Check if it's a regular user/customer (Hire associate)
+    user = await db.users.find_one({"phone": phone}, {"_id": 0})
+    if user:
+        return {"found": True, "type": "user", "data": user}
+    
+    return {"found": False}
 
 # ============== Posts Routes ==============
 
@@ -279,6 +374,42 @@ async def get_associates(city: Optional[str] = None, service: Optional[str] = No
             a['created_at'] = datetime.fromisoformat(a['created_at'])
     return associates
 
+@api_router.get("/associates/{associate_id}")
+async def get_associate(associate_id: str):
+    """Get associate by ID"""
+    associate = await db.associates.find_one({"id": associate_id}, {"_id": 0})
+    if not associate:
+        raise HTTPException(status_code=404, detail="Associate not found")
+    return associate
+
+@api_router.put("/associates/{associate_id}")
+async def update_associate(associate_id: str, update_data: AssociateUpdate):
+    """Update associate profile"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="No data to update")
+    
+    result = await db.associates.update_one({"id": associate_id}, {"$set": update_dict})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Associate not found")
+    
+    updated = await db.associates.find_one({"id": associate_id}, {"_id": 0})
+    return {"success": True, "associate": updated}
+
+@api_router.put("/associates/by-phone/{phone}")
+async def update_associate_by_phone(phone: str, update_data: AssociateUpdate):
+    """Update associate profile by phone"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="No data to update")
+    
+    result = await db.associates.update_one({"phone": phone}, {"$set": update_dict})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Associate not found")
+    
+    updated = await db.associates.find_one({"phone": phone}, {"_id": 0})
+    return {"success": True, "associate": updated}
+
 # ============== Business Routes ==============
 
 @api_router.post("/businesses", response_model=Business)
@@ -294,6 +425,42 @@ async def register_business(data: BusinessRegister):
     
     await db.businesses.insert_one(doc)
     return business
+
+@api_router.get("/businesses/{business_id}")
+async def get_business(business_id: str):
+    """Get business by ID"""
+    business = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    if not business:
+        raise HTTPException(status_code=404, detail="Business not found")
+    return business
+
+@api_router.put("/businesses/{business_id}")
+async def update_business(business_id: str, update_data: BusinessUpdate):
+    """Update business profile"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="No data to update")
+    
+    result = await db.businesses.update_one({"id": business_id}, {"$set": update_dict})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Business not found")
+    
+    updated = await db.businesses.find_one({"id": business_id}, {"_id": 0})
+    return {"success": True, "business": updated}
+
+@api_router.put("/businesses/by-phone/{phone}")
+async def update_business_by_phone(phone: str, update_data: BusinessUpdate):
+    """Update business profile by phone"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="No data to update")
+    
+    result = await db.businesses.update_one({"phone": phone}, {"$set": update_dict})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Business not found")
+    
+    updated = await db.businesses.find_one({"phone": phone}, {"_id": 0})
+    return {"success": True, "business": updated}
 
 @api_router.get("/businesses", response_model=List[Business])
 async def get_businesses(city: Optional[str] = None, category: Optional[str] = None):

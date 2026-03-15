@@ -84,13 +84,32 @@ Build Milanam service marketplace with:
 ## Demo Accounts (for testing)
 | Type | Phone | Name | City |
 |------|-------|------|------|
-| Business Partner | 1111111111 | Krishna Constructions | Mumbai |
-| Business Partner | 2222222222 | Sharma Electricals | Delhi |
-| Associate | 3333333333 | Suresh Yadav | Mumbai |
-| Associate | 4444444444 | Manoj Singh | Delhi |
-| Customer | 5555555555 | Priya Mehta | Mumbai |
+| Business Partner | 1111111111 | Krishna Constructions | Bangalore |
+| Business Partner | 2222222222 | Sharma Electricals | Bangalore |
+| Associate | 3333333333 | Suresh Yadav | Bangalore |
+| Associate | 4444444444 | Manoj Singh | Bangalore |
+| Customer | 5555555555 | Priya Mehta | Bangalore |
 
 **Note:** Use OTP `123456` for all demo logins
+
+## Edit Profile Features (by User Type)
+
+### Customer (Hire Associate)
+- Full Name, City, Contact, Email
+- Profile Picture URL
+- Full Address
+
+### Associate (Register as Associate)
+**Basic Info:** Name, City, Contact, Email, Full Address, Profile Picture
+**Services:** Services offered (multi-select), Experience, Service Range (KM), Description
+**Documents:** Aadhar Number, PAN Number
+**Bank Details:** Bank Name, Account Number, IFSC Code
+
+### Business (Partner with Us)
+**Basic Info:** Business Name, Owner Name, City, Primary Contact, Secondary Contact, Email, Full Address, Profile Picture
+**Business Details:** Category, Year of Establishment, Service Range (KM), Google Maps Pin Location, Shop Photo, Description
+**Documents:** Shop Registration Certificate URL
+**Bank Details:** Bank Name, Account Number, IFSC Code
 
 ## Prioritized Backlog
 
