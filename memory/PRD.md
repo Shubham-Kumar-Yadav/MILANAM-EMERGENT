@@ -30,6 +30,25 @@ Build Milanam service marketplace with:
 
 ## What's Been Implemented (March 15, 2026)
 
+### Latest Updates (March 15, 2026)
+- **File Upload UI (Demo)**: Added `FileUploadField` component for all document fields
+  - Profile Photo (all users)
+  - Shop Photo (Business)
+  - Aadhar Card Photo (Associate)
+  - PAN Card Photo (Associate)
+  - Shop Registration Certificate (Business)
+  - Features: Choose File, Camera Capture, URL paste option
+  - File size validation (max 200 KB)
+  - Preview with remove option
+  
+- **Location Capture (Business Partners Only)**: Added `LocationCaptureField` component
+  - Uses browser Geolocation API
+  - Captures latitude, longitude, accuracy, timestamp
+  - View on Google Maps button
+  - Update location feature
+  - Error handling for permission denial, unavailable, timeout
+  - Only visible in Business Partner's "Business Details" tab
+
 ### Home Page Sections
 - Hero with FIND.HIRE.DONE tagline
 - City selector with stats
@@ -123,8 +142,8 @@ Users choose from 3 options with clear descriptions:
 
 ### Business (Partner with Us)
 **Basic Info:** Business Name, Owner Name, City, Primary Contact, Secondary Contact, Email, Full Address, Profile Picture
-**Business Details:** Category, Year of Establishment, Service Range (KM), Google Maps Pin Location, Shop Photo, Description
-**Documents:** Shop Registration Certificate URL
+**Business Details:** Category, Year of Establishment, Service Range (KM), **Capture Business Location (GPS)**, Google Maps Link (optional), Shop Photo, Description
+**Documents:** Shop Registration Certificate (with FileUpload UI)
 **Bank Details:** Bank Name, Account Number, IFSC Code
 
 ## Prioritized Backlog
@@ -134,11 +153,14 @@ Users choose from 3 options with clear descriptions:
 - [x] Home page with city selection
 - [x] Create post functionality
 - [x] Profile page with tabs
+- [x] File Upload Demo UI for documents
+- [x] Location Capture for Business Partners
 
 ### P1 (High Priority) - Next Phase
 - [ ] Real OTP integration (SMS/Email)
-- [ ] Image upload to cloud storage
-- [ ] Google Maps integration for location
+- [x] Image upload demo UI (completed as demo, real upload needs cloud storage)
+- [x] GPS Location capture for Business (completed)
+- [ ] Real cloud storage integration for file uploads
 - [ ] Post status updates workflow
 
 ### P2 (Medium Priority)

@@ -161,6 +161,7 @@ class Business(BaseModel):
     service_range_km: Optional[int] = None
     shop_registration_certificate: Optional[str] = None
     map_pin_location: Optional[str] = None
+    captured_location: Optional[str] = None  # JSON string with lat, long, accuracy, timestamp
     bank_account_number: Optional[str] = None
     bank_ifsc: Optional[str] = None
     bank_name: Optional[str] = None
@@ -182,6 +183,7 @@ class BusinessUpdate(BaseModel):
     service_range_km: Optional[int] = None
     shop_registration_certificate: Optional[str] = None
     map_pin_location: Optional[str] = None
+    captured_location: Optional[str] = None  # JSON string with lat, long, accuracy, timestamp
     bank_account_number: Optional[str] = None
     bank_ifsc: Optional[str] = None
     bank_name: Optional[str] = None

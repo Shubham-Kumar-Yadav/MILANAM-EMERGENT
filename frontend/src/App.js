@@ -1,11 +1,326 @@
-import { useState, useEffect, createContext, useContext } from "react";
+import { useState, useEffect, createContext, useContext, useRef } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned } from "lucide-react";
+import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned, Upload, Image, Trash2 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+// File Upload Component (Demo UI)
+const FileUploadField = ({ label, value, onChange, accept = "image/*,.pdf", placeholder = "Or paste URL here" }) => {
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const [preview, setPreview] = useState(value || null);
+  const [fileName, setFileName] = useState("");
+
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Demo: Show preview without actual upload
+      if (file.size > 200 * 1024) {
+        alert("File size should be less than 200 KB");
+        return;
+      }
+      setFileName(file.name);
+      // Create local preview for demo
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setPreview(e.target.result);
+        onChange(e.target.result); // In real app, this would be the uploaded URL
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleCameraCapture = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 200 * 1024) {
+        alert("File size should be less than 200 KB");
+        return;
+      }
+      setFileName("Camera capture");
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setPreview(e.target.result);
+        onChange(e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleUrlChange = (e) => {
+    const url = e.target.value;
+    onChange(url);
+    if (url) {
+      setPreview(url);
+      setFileName("");
+    }
+  };
+
+  const handleRemove = () => {
+    setPreview(null);
+    setFileName("");
+    onChange("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
+  };
+
+  return (
+    <div className="space-y-2">
+      <label className="block text-sm font-medium text-gray-700">{label}</label>
+      
+      {/* Preview */}
+      {preview && (
+        <div className="relative inline-block">
+          <div className="w-24 h-24 rounded-lg border-2 border-blue-200 overflow-hidden bg-gray-100">
+            {preview.startsWith("data:application/pdf") || preview.endsWith(".pdf") ? (
+              <div className="w-full h-full flex items-center justify-center bg-red-50">
+                <FileText className="w-8 h-8 text-red-500" />
+              </div>
+            ) : (
+              <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleRemove}
+            className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600"
+          >
+            <Trash2 className="w-3 h-3" />
+          </button>
+          {fileName && <p className="text-xs text-gray-500 mt-1 truncate max-w-[96px]">{fileName}</p>}
+        </div>
+      )}
+
+      {/* Upload Options */}
+      {!preview && (
+        <div className="border-2 border-dashed border-blue-200 rounded-xl p-4 bg-blue-50/50">
+          <div className="flex flex-wrap gap-2 justify-center mb-3">
+            {/* File Upload Button */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-blue-300 rounded-lg text-blue-700 hover:bg-blue-50 transition-colors text-sm"
+            >
+              <Upload className="w-4 h-4" />
+              Choose File
+            </button>
+            
+            {/* Camera Capture Button */}
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-green-300 rounded-lg text-green-700 hover:bg-green-50 transition-colors text-sm"
+            >
+              <Camera className="w-4 h-4" />
+              Capture
+            </button>
+          </div>
+          
+          <p className="text-xs text-gray-400 text-center mb-3">File size should be less than 200 KB</p>
+          
+          <div className="flex items-center gap-2 text-xs text-gray-400">
+            <div className="flex-1 border-t border-gray-200"></div>
+            <span>OR</span>
+            <div className="flex-1 border-t border-gray-200"></div>
+          </div>
+          
+          {/* URL Input */}
+          <input
+            type="text"
+            value={value && !value.startsWith("data:") ? value : ""}
+            onChange={handleUrlChange}
+            placeholder={placeholder}
+            className="w-full mt-3 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 transition-all placeholder:text-gray-400"
+          />
+          
+          {/* Hidden file inputs */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept={accept}
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleCameraCapture}
+            className="hidden"
+          />
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Location Capture Component (Demo UI for Business Partners)
+const LocationCaptureField = ({ label, value, onChange }) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [locationData, setLocationData] = useState(value ? JSON.parse(value) : null);
+
+  const handleCaptureLocation = () => {
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by your browser");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          timestamp: new Date().toISOString()
+        };
+        setLocationData(coords);
+        onChange(JSON.stringify(coords));
+        setLoading(false);
+      },
+      (err) => {
+        setLoading(false);
+        switch (err.code) {
+          case err.PERMISSION_DENIED:
+            setError("Location access denied. Please enable location permissions.");
+            break;
+          case err.POSITION_UNAVAILABLE:
+            setError("Location information unavailable.");
+            break;
+          case err.TIMEOUT:
+            setError("Location request timed out.");
+            break;
+          default:
+            setError("An error occurred while getting location.");
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+      }
+    );
+  };
+
+  const handleRemove = () => {
+    setLocationData(null);
+    onChange("");
+    setError("");
+  };
+
+  const openInMaps = () => {
+    if (locationData) {
+      window.open(`https://www.google.com/maps?q=${locationData.latitude},${locationData.longitude}`, '_blank');
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <label className="block text-sm font-medium text-gray-700">{label}</label>
+      
+      {/* Location Captured */}
+      {locationData && (
+        <div className="border-2 border-green-200 rounded-xl p-4 bg-green-50/50">
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                <MapPinned className="w-6 h-6 text-green-600" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-green-800">Location Captured</p>
+                <p className="text-xs text-green-600 mt-1">
+                  Lat: {locationData.latitude.toFixed(6)}
+                </p>
+                <p className="text-xs text-green-600">
+                  Long: {locationData.longitude.toFixed(6)}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  Accuracy: ±{Math.round(locationData.accuracy)}m
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRemove}
+              className="p-1 text-red-500 hover:bg-red-50 rounded-full transition-colors"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex gap-2 mt-3">
+            <button
+              type="button"
+              onClick={openInMaps}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
+            >
+              <MapPin className="w-4 h-4" />
+              View on Maps
+            </button>
+            <button
+              type="button"
+              onClick={handleCaptureLocation}
+              disabled={loading}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-white border border-green-300 text-green-700 rounded-lg text-sm hover:bg-green-50 transition-colors disabled:opacity-50"
+            >
+              <MapPinned className="w-4 h-4" />
+              Update
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Capture Location UI */}
+      {!locationData && (
+        <div className="border-2 border-dashed border-blue-200 rounded-xl p-4 bg-blue-50/50">
+          <div className="text-center">
+            <div className="w-16 h-16 mx-auto bg-blue-100 rounded-full flex items-center justify-center mb-3">
+              <MapPinned className="w-8 h-8 text-blue-600" />
+            </div>
+            <p className="text-sm text-gray-600 mb-3">
+              Capture your business location for customers to find you easily
+            </p>
+            <button
+              type="button"
+              onClick={handleCaptureLocation}
+              disabled={loading}
+              className="flex items-center justify-center gap-2 mx-auto px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+            >
+              {loading ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  Capturing...
+                </>
+              ) : (
+                <>
+                  <MapPinned className="w-5 h-5" />
+                  Capture My Location
+                </>
+              )}
+            </button>
+            <p className="text-xs text-gray-400 mt-3">
+              This will use your device's GPS to get your exact location
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Error Message */}
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-sm text-red-600">{error}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
 
 // Auth Context
 const AuthContext = createContext(null);
@@ -1476,16 +1791,13 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Profile Photo URL</label>
-                <input
-                  type="text"
-                  value={formData.photo_url || ""}
-                  onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })}
-                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
-                  placeholder="Enter image URL"
-                />
-              </div>
+              <FileUploadField
+                label="Profile Photo"
+                value={formData.photo_url || ""}
+                onChange={(url) => setFormData({ ...formData, photo_url: url })}
+                accept="image/*"
+                placeholder="Or paste image URL here"
+              />
             </div>
           )}
 
@@ -1598,27 +1910,32 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
                 />
               </div>
 
+              {/* Location Capture - Business Partners Only */}
+              <LocationCaptureField
+                label="Capture Business Location"
+                value={formData.captured_location || ""}
+                onChange={(loc) => setFormData({ ...formData, captured_location: loc })}
+              />
+
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Google Maps Pin Location URL</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Google Maps Link (Optional)</label>
                 <input
                   type="text"
                   value={formData.map_pin_location || ""}
                   onChange={(e) => setFormData({ ...formData, map_pin_location: e.target.value })}
                   className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
-                  placeholder="Paste Google Maps link"
+                  placeholder="Or paste Google Maps link"
                 />
+                <p className="text-xs text-gray-400 mt-1">Alternative: Paste a Google Maps share link</p>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Shop Photo URL</label>
-                <input
-                  type="text"
-                  value={formData.shop_photo || ""}
-                  onChange={(e) => setFormData({ ...formData, shop_photo: e.target.value })}
-                  className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
-                  placeholder="Enter shop photo URL"
-                />
-              </div>
+              <FileUploadField
+                label="Shop Photo"
+                value={formData.shop_photo || ""}
+                onChange={(url) => setFormData({ ...formData, shop_photo: url })}
+                accept="image/*"
+                placeholder="Or paste shop photo URL here"
+              />
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Business Description</label>
@@ -1655,6 +1972,14 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
                     />
                   </div>
 
+                  <FileUploadField
+                    label="Aadhar Card Photo"
+                    value={formData.aadhar_photo || ""}
+                    onChange={(url) => setFormData({ ...formData, aadhar_photo: url })}
+                    accept="image/*,.pdf"
+                    placeholder="Or paste Aadhar image URL"
+                  />
+
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">PAN Number</label>
                     <input
@@ -1666,20 +1991,25 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
                       maxLength={10}
                     />
                   </div>
+
+                  <FileUploadField
+                    label="PAN Card Photo"
+                    value={formData.pan_photo || ""}
+                    onChange={(url) => setFormData({ ...formData, pan_photo: url })}
+                    accept="image/*,.pdf"
+                    placeholder="Or paste PAN image URL"
+                  />
                 </>
               )}
 
               {userType === "business" && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Shop Registration Certificate URL</label>
-                  <input
-                    type="text"
-                    value={formData.shop_registration_certificate || ""}
-                    onChange={(e) => setFormData({ ...formData, shop_registration_certificate: e.target.value })}
-                    className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 transition-all placeholder:text-gray-500"
-                    placeholder="Enter document URL"
-                  />
-                </div>
+                <FileUploadField
+                  label="Shop Registration Certificate"
+                  value={formData.shop_registration_certificate || ""}
+                  onChange={(url) => setFormData({ ...formData, shop_registration_certificate: url })}
+                  accept="image/*,.pdf"
+                  placeholder="Or paste certificate URL"
+                />
               )}
             </div>
           )}
