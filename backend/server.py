@@ -66,6 +66,7 @@ class LoginRequest(BaseModel):
 class OTPVerifyRequest(BaseModel):
     phone_or_email: str
     otp: str
+    user_type: str = "customer"
 
 class PostCreate(BaseModel):
     title: str
@@ -211,14 +212,35 @@ async def verify_otp(request: OTPVerifyRequest):
     if request.otp != "123456":
         raise HTTPException(status_code=400, detail="Invalid OTP")
     
-    # Check if user exists
-    user = await db.users.find_one(
-        {"$or": [{"phone": request.phone_or_email}, {"email": request.phone_or_email}]},
-        {"_id": 0}
-    )
+    # Check for user based on the expected user_type
+    user_type = request.user_type
     
-    if user:
-        return {"success": True, "user": user, "is_new_user": False}
+    # Check in appropriate collection based on user_type
+    if user_type == "business":
+        user = await db.businesses.find_one(
+            {"$or": [{"phone": request.phone_or_email}, {"email": request.phone_or_email}]},
+            {"_id": 0}
+        )
+        if user:
+            user["user_type"] = "business"
+            return {"success": True, "user": user, "is_new_user": False}
+    elif user_type == "associate":
+        user = await db.associates.find_one(
+            {"$or": [{"phone": request.phone_or_email}, {"email": request.phone_or_email}]},
+            {"_id": 0}
+        )
+        if user:
+            user["user_type"] = "associate"
+            return {"success": True, "user": user, "is_new_user": False}
+    else:
+        # Customer/user type
+        user = await db.users.find_one(
+            {"$or": [{"phone": request.phone_or_email}, {"email": request.phone_or_email}]},
+            {"_id": 0}
+        )
+        if user:
+            user["user_type"] = "customer"
+            return {"success": True, "user": user, "is_new_user": False}
     
     return {"success": True, "user": None, "is_new_user": True, "phone_or_email": request.phone_or_email}
 
