@@ -64,6 +64,17 @@ Build Milanam service marketplace with:
   - `quoted` → Shows in Followups (customers) / Quoted (associates)
   - `scheduled` → Shows in Scheduled tab (both)
 
+- **Scheduled Service Features (NEW)**:
+  - **Contact Details Panel**: 
+    - For Associates: Shows customer name, phone (with copy button), location
+    - For Customers: Shows service provider name, type, phone, location
+    - "Open in Google Maps" button if GPS location captured
+  - **Chat Box**:
+    - Real-time messaging between customer and service provider
+    - Message timestamps with date grouping (Today, Yesterday, etc.)
+    - Sender name displayed for incoming messages
+    - Only available for scheduled services
+
 #### Previous Updates
 - **File Upload UI (Demo)**: Added `FileUploadField` component for all document fields
   - Profile Photo (all users)

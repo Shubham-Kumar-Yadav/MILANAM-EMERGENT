@@ -2,7 +2,7 @@ import { useState, useEffect, createContext, useContext, useRef } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned, Upload, Image, Trash2, Star, Download, History, DollarSign, TrendingUp, Target, Clock, Bell, MessageCircle, CheckCircle, XCircle, AlertCircle } from "lucide-react";
+import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, Briefcase, ChevronDown, Check, Calendar, ClipboardList, CheckCircle2, Edit, CreditCard, FileText, Camera, MapPinned, Upload, Image, Trash2, Star, Download, History, DollarSign, TrendingUp, Target, Clock, Bell, MessageCircle, CheckCircle, XCircle, AlertCircle, Send } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -1548,6 +1548,273 @@ const HomePage = () => {
   );
 };
 
+// Scheduled Service Card with Chat and Contact Details
+const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentUser, userType, formatCurrency }) => {
+  const [showChat, setShowChat] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+
+  // Load messages when chat is opened
+  useEffect(() => {
+    if (showChat) {
+      loadMessages();
+    }
+  }, [showChat]);
+
+  const loadMessages = async () => {
+    try {
+      const res = await axios.get(`${API}/posts/${post.id}/messages`);
+      setMessages(res.data);
+    } catch (e) {
+      console.error("Error loading messages:", e);
+    }
+  };
+
+  const sendMessage = async () => {
+    if (!newMessage.trim()) return;
+    
+    setLoading(true);
+    try {
+      const senderName = userType === "business" ? currentUser.business_name : currentUser.name;
+      await axios.post(`${API}/posts/${post.id}/messages`, {
+        sender_id: currentUser.id,
+        sender_name: senderName,
+        sender_type: userType,
+        message: newMessage.trim()
+      });
+      setNewMessage("");
+      loadMessages();
+    } catch (e) {
+      console.error("Error sending message:", e);
+      alert("Failed to send message");
+    }
+    setLoading(false);
+  };
+
+  const formatTime = (timestamp) => {
+    const date = new Date(timestamp);
+    return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const formatMessageDate = (timestamp) => {
+    const date = new Date(timestamp);
+    const today = new Date();
+    if (date.toDateString() === today.toDateString()) return "Today";
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  };
+
+  // Contact info based on user type
+  const contactInfo = isServiceProvider ? {
+    name: post.contact_name,
+    phone: post.contact_phone,
+    location: post.location || post.city,
+    label: "Customer Details"
+  } : {
+    name: acceptedQuote?.associate_name,
+    phone: acceptedQuote?.associate_phone,
+    location: post.city,
+    label: "Service Provider Details",
+    type: acceptedQuote?.associate_type === "business" ? "Business Partner" : "Service Associate"
+  };
+
+  return (
+    <div className="bg-white rounded-xl shadow-md overflow-hidden border-l-4 border-green-500">
+      {/* Header */}
+      <div className="p-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">Scheduled</span>
+              <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">{post.service_type || "General"}</span>
+            </div>
+            <h3 className="font-bold text-blue-900 mt-2">{post.title}</h3>
+            <p className="text-gray-600 text-sm mt-1">{post.description}</p>
+          </div>
+        </div>
+        
+        {/* Schedule Info */}
+        <div className="flex items-center gap-4 mt-3 text-sm text-gray-600">
+          <span className="flex items-center gap-1">
+            <Calendar className="w-4 h-4" />
+            {post.preferred_date || "TBD"}
+          </span>
+          <span className="flex items-center gap-1">
+            <Clock className="w-4 h-4" />
+            {post.preferred_time === "morning" ? "Morning (8-12)" : 
+             post.preferred_time === "afternoon" ? "Afternoon (12-4)" :
+             post.preferred_time === "evening" ? "Evening (4-8)" : "Anytime"}
+          </span>
+          <span className="flex items-center gap-1">
+            <MapPin className="w-4 h-4" />
+            {post.location || post.city}
+          </span>
+        </div>
+
+        {/* Agreed Amount */}
+        {acceptedQuote && (
+          <div className="mt-3 p-3 bg-green-50 rounded-lg">
+            <p className="text-sm text-gray-700">
+              Agreed Amount: <span className="font-bold text-green-700">{formatCurrency(acceptedQuote.min_estimate)} - {formatCurrency(acceptedQuote.max_estimate)}</span>
+            </p>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex gap-2 mt-4">
+          <button
+            onClick={() => setShowDetails(!showDetails)}
+            className={`flex-1 py-2 px-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors ${
+              showDetails ? "bg-blue-600 text-white" : "bg-blue-100 text-blue-700 hover:bg-blue-200"
+            }`}
+          >
+            <User className="w-4 h-4" />
+            {showDetails ? "Hide" : "View"} Contact
+          </button>
+          <button
+            onClick={() => setShowChat(!showChat)}
+            className={`flex-1 py-2 px-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors ${
+              showChat ? "bg-purple-600 text-white" : "bg-purple-100 text-purple-700 hover:bg-purple-200"
+            }`}
+          >
+            <MessageCircle className="w-4 h-4" />
+            {showChat ? "Hide" : "Open"} Chat
+          </button>
+        </div>
+      </div>
+
+      {/* Contact Details Panel */}
+      {showDetails && (
+        <div className="px-4 pb-4">
+          <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
+            <h4 className="font-semibold text-blue-900 mb-3 flex items-center gap-2">
+              <User className="w-5 h-5" />
+              {contactInfo.label}
+            </h4>
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-blue-200 rounded-full flex items-center justify-center">
+                  <User className="w-5 h-5 text-blue-700" />
+                </div>
+                <div>
+                  <p className="font-medium text-gray-900">{contactInfo.name}</p>
+                  {contactInfo.type && (
+                    <p className="text-xs text-gray-500">{contactInfo.type}</p>
+                  )}
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2 p-2 bg-white rounded-lg">
+                <Phone className="w-4 h-4 text-green-600" />
+                <a href={`tel:${contactInfo.phone}`} className="text-green-700 font-medium hover:underline">
+                  {contactInfo.phone}
+                </a>
+                <button
+                  onClick={() => navigator.clipboard.writeText(contactInfo.phone)}
+                  className="ml-auto text-xs text-gray-500 hover:text-gray-700"
+                >
+                  Copy
+                </button>
+              </div>
+              
+              <div className="flex items-center gap-2 p-2 bg-white rounded-lg">
+                <MapPin className="w-4 h-4 text-red-500" />
+                <span className="text-gray-700">{contactInfo.location}</span>
+              </div>
+
+              {post.captured_location && (
+                <button
+                  onClick={() => {
+                    const loc = JSON.parse(post.captured_location);
+                    window.open(`https://www.google.com/maps?q=${loc.latitude},${loc.longitude}`, '_blank');
+                  }}
+                  className="w-full flex items-center justify-center gap-2 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  <MapPinned className="w-4 h-4" />
+                  Open in Google Maps
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Chat Panel */}
+      {showChat && (
+        <div className="border-t border-gray-100">
+          <div className="p-4 bg-gray-50">
+            <h4 className="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <MessageCircle className="w-5 h-5" />
+              Chat
+            </h4>
+            
+            {/* Messages */}
+            <div className="h-64 overflow-y-auto bg-white rounded-lg p-3 space-y-3 mb-3">
+              {messages.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-gray-400 text-sm">
+                  No messages yet. Start the conversation!
+                </div>
+              ) : (
+                messages.map((msg, idx) => {
+                  const isMe = msg.sender_id === currentUser.id;
+                  const showDate = idx === 0 || formatMessageDate(msg.timestamp) !== formatMessageDate(messages[idx - 1]?.timestamp);
+                  return (
+                    <div key={msg.id || idx}>
+                      {showDate && (
+                        <div className="text-center text-xs text-gray-400 my-2">
+                          {formatMessageDate(msg.timestamp)}
+                        </div>
+                      )}
+                      <div className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`max-w-[80%] rounded-lg px-3 py-2 ${
+                          isMe ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-800'
+                        }`}>
+                          {!isMe && (
+                            <p className="text-xs font-medium mb-1 opacity-70">{msg.sender_name}</p>
+                          )}
+                          <p className="text-sm">{msg.message}</p>
+                          <p className={`text-xs mt-1 ${isMe ? 'text-blue-200' : 'text-gray-500'}`}>
+                            {formatTime(msg.timestamp)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Message Input */}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+                placeholder="Type a message..."
+                className="flex-1 px-4 py-2 border border-gray-200 rounded-lg focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
+              <button
+                onClick={sendMessage}
+                disabled={loading || !newMessage.trim()}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <Send className="w-5 h-5" />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+
 // Profile Page
 const ProfilePage = () => {
   const { user, userType, updateUser } = useAuth();
@@ -2206,37 +2473,15 @@ const ProfilePage = () => {
                     posts.map((post) => {
                       const acceptedQuote = post.quotations?.find(q => q.status === "accepted");
                       return (
-                        <div key={post.id} className="bg-white rounded-xl shadow-md p-4 border-l-4 border-green-500">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">Scheduled</span>
-                              <h3 className="font-bold text-blue-900 mt-2">{post.title}</h3>
-                              <p className="text-gray-600 text-sm mt-1">{post.description}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-4 mt-3 text-sm text-gray-600">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-4 h-4" />
-                              {post.preferred_date || "TBD"}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Clock className="w-4 h-4" />
-                              {post.preferred_time || "TBD"}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <MapPin className="w-4 h-4" />
-                              {post.location || post.city}
-                            </span>
-                          </div>
-                          {acceptedQuote && (
-                            <div className="mt-3 p-3 bg-green-50 rounded-lg">
-                              <p className="text-sm text-gray-700">
-                                {isServiceProvider ? "Customer" : "Provider"}: <span className="font-medium">{isServiceProvider ? post.contact_name : acceptedQuote.associate_name}</span>
-                              </p>
-                              <p className="text-sm text-gray-700">Agreed Amount: <span className="font-bold text-green-700">{formatCurrency(acceptedQuote.min_estimate)} - {formatCurrency(acceptedQuote.max_estimate)}</span></p>
-                            </div>
-                          )}
-                        </div>
+                        <ScheduledServiceCard
+                          key={post.id}
+                          post={post}
+                          acceptedQuote={acceptedQuote}
+                          isServiceProvider={isServiceProvider}
+                          currentUser={user}
+                          userType={userType}
+                          formatCurrency={formatCurrency}
+                        />
                       );
                     })
                   )}

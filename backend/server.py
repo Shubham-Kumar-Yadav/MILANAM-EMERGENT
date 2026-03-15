@@ -118,7 +118,14 @@ class Post(BaseModel):
     status: str = "active"  # active, quoted, scheduled, in_progress, completed, cancelled
     quotations: List[dict] = []
     accepted_quotation_id: Optional[str] = None
+    messages: List[dict] = []  # Chat messages
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ChatMessage(BaseModel):
+    sender_id: str
+    sender_name: str
+    sender_type: str  # customer, associate, business
+    message: str
 
 class AssociateRegister(BaseModel):
     name: str
@@ -543,6 +550,87 @@ async def complete_post(post_id: str):
     if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Post not found")
     return {"success": True}
+
+# ============== Chat Routes ==============
+
+@api_router.post("/posts/{post_id}/messages")
+async def send_message(post_id: str, message: ChatMessage):
+    """Send a chat message for a scheduled service"""
+    # Check post exists and is scheduled
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    if post.get("status") != "scheduled":
+        raise HTTPException(status_code=400, detail="Chat is only available for scheduled services")
+    
+    # Create message
+    msg_data = {
+        "id": str(uuid.uuid4()),
+        **message.model_dump(),
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Add message to post
+    await db.posts.update_one(
+        {"id": post_id},
+        {"$push": {"messages": msg_data}}
+    )
+    
+    return {"success": True, "message": msg_data}
+
+@api_router.get("/posts/{post_id}/messages")
+async def get_messages(post_id: str):
+    """Get all chat messages for a post"""
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0, "messages": 1})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    return post.get("messages", [])
+
+@api_router.get("/posts/{post_id}/details")
+async def get_post_details(post_id: str):
+    """Get full post details including contact info for scheduled services"""
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # If scheduled, get accepted quotation's associate details
+    if post.get("status") == "scheduled" and post.get("accepted_quotation_id"):
+        accepted_quote = None
+        for q in post.get("quotations", []):
+            if q.get("id") == post.get("accepted_quotation_id"):
+                accepted_quote = q
+                break
+        
+        if accepted_quote:
+            # Get associate full details
+            associate_type = accepted_quote.get("associate_type")
+            if associate_type == "business":
+                associate = await db.businesses.find_one(
+                    {"id": accepted_quote.get("associate_id")},
+                    {"_id": 0}
+                )
+            else:
+                associate = await db.associates.find_one(
+                    {"id": accepted_quote.get("associate_id")},
+                    {"_id": 0}
+                )
+            
+            if associate:
+                post["associate_details"] = {
+                    "id": accepted_quote.get("associate_id"),
+                    "name": accepted_quote.get("associate_name"),
+                    "phone": accepted_quote.get("associate_phone"),
+                    "type": associate_type,
+                    "city": associate.get("city"),
+                    "full_address": associate.get("full_address"),
+                    "email": associate.get("email"),
+                    "services": associate.get("services", []),
+                    "rating": 4.5  # Demo rating
+                }
+    
+    return post
 
 
 # ============== Profile Stats Routes ==============
