@@ -320,6 +320,106 @@ async def submit_contact(data: ContactForm):
     await db.contacts.insert_one(doc)
     return {"success": True, "message": "Message sent successfully"}
 
+# ============== Admin Routes ==============
+
+ADMIN_PASSWORD = "admin123"  # Simple admin password for demo
+
+class AdminLoginRequest(BaseModel):
+    password: str
+
+@api_router.post("/admin/login")
+async def admin_login(request: AdminLoginRequest):
+    """Admin login with password"""
+    if request.password != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Invalid admin password")
+    return {"success": True, "message": "Admin logged in successfully"}
+
+@api_router.get("/admin/dashboard")
+async def get_admin_dashboard():
+    """Get complete dashboard data for admin"""
+    # Get counts
+    users_count = await db.users.count_documents({})
+    businesses_count = await db.businesses.count_documents({})
+    associates_count = await db.associates.count_documents({})
+    posts_count = await db.posts.count_documents({})
+    contacts_count = await db.contacts.count_documents({})
+    
+    # Get all data
+    users = await db.users.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    businesses = await db.businesses.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    associates = await db.associates.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    posts = await db.posts.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    contacts = await db.contacts.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    # Get city-wise stats
+    city_stats = {}
+    for city in INDIAN_CITIES:
+        city_users = await db.users.count_documents({"city": city})
+        city_associates = await db.associates.count_documents({"city": city})
+        city_businesses = await db.businesses.count_documents({"city": city})
+        city_posts = await db.posts.count_documents({"city": city})
+        if city_users > 0 or city_associates > 0 or city_businesses > 0 or city_posts > 0:
+            city_stats[city] = {
+                "users": city_users,
+                "associates": city_associates,
+                "businesses": city_businesses,
+                "posts": city_posts
+            }
+    
+    return {
+        "summary": {
+            "total_users": users_count,
+            "total_businesses": businesses_count,
+            "total_associates": associates_count,
+            "total_posts": posts_count,
+            "total_contacts": contacts_count
+        },
+        "city_stats": city_stats,
+        "data": {
+            "users": users,
+            "businesses": businesses,
+            "associates": associates,
+            "posts": posts,
+            "contacts": contacts
+        }
+    }
+
+@api_router.get("/admin/users")
+async def get_all_users():
+    """Get all registered users"""
+    users = await db.users.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return {"users": users, "count": len(users)}
+
+@api_router.get("/admin/contacts")
+async def get_all_contacts():
+    """Get all contact form submissions"""
+    contacts = await db.contacts.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return {"contacts": contacts, "count": len(contacts)}
+
+@api_router.delete("/admin/user/{user_id}")
+async def delete_user(user_id: str):
+    """Delete a user"""
+    result = await db.users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"success": True}
+
+@api_router.delete("/admin/associate/{associate_id}")
+async def delete_associate(associate_id: str):
+    """Delete an associate"""
+    result = await db.associates.delete_one({"id": associate_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Associate not found")
+    return {"success": True}
+
+@api_router.delete("/admin/business/{business_id}")
+async def delete_business(business_id: str):
+    """Delete a business"""
+    result = await db.businesses.delete_one({"id": business_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Business not found")
+    return {"success": True}
+
 # ============== Stats Routes ==============
 
 @api_router.get("/stats")
