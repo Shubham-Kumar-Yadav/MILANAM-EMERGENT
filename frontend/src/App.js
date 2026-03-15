@@ -60,7 +60,7 @@ const MilanamLogo = () => (
 const TopNavBar = ({ showBack = false, title = "" }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, user, userType, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const isHomePage = location.pathname === "/";
@@ -72,6 +72,15 @@ const TopNavBar = ({ showBack = false, title = "" }) => {
     { label: "B2B Services", path: "/b2b-services" },
     { label: "Admin Dashboard", path: "/admin" },
   ];
+
+  // User type labels
+  const userTypeLabels = {
+    business: { label: "Business", color: "bg-purple-500" },
+    associate: { label: "Associate", color: "bg-green-500" },
+    customer: { label: "Customer", color: "bg-blue-500" },
+    user: { label: "Customer", color: "bg-blue-500" }
+  };
+  const typeInfo = userTypeLabels[userType] || userTypeLabels.customer;
 
   return (
     <header className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 h-16" data-testid="top-navbar">
@@ -131,7 +140,14 @@ const TopNavBar = ({ showBack = false, title = "" }) => {
           {/* Auth Button */}
           {isAuthenticated ? (
             <div className="flex items-center gap-2">
-              <span className="text-sm text-blue-900 hidden md:block">{user.name}</span>
+              <div className="hidden md:flex items-center gap-2">
+                <span className="text-sm text-blue-900 font-medium">
+                  {userType === "business" ? (user.business_name || user.owner_name) : user.name}
+                </span>
+                <span className={`px-2 py-0.5 rounded-full text-xs text-white ${typeInfo.color}`}>
+                  {typeInfo.label}
+                </span>
+              </div>
               <button 
                 onClick={logout}
                 className="px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
@@ -435,12 +451,45 @@ const CreatePostModal = ({ onClose }) => {
 const LoginPage = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
-  const [step, setStep] = useState("phone"); // phone, otp, register
+  const [step, setStep] = useState("select-type"); // select-type, phone, otp, register
+  const [selectedUserType, setSelectedUserType] = useState(null);
   const [phoneOrEmail, setPhoneOrEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [newUserData, setNewUserData] = useState({ name: "", city: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const userTypes = [
+    {
+      id: "customer",
+      title: "Hire an Associate",
+      subtitle: "(Customer)",
+      description: "Looking to hire skilled professionals for your work",
+      icon: User,
+      color: "blue"
+    },
+    {
+      id: "associate",
+      title: "I'm an Associate",
+      subtitle: "(Service Provider)",
+      description: "Offer your services and connect with customers",
+      icon: Briefcase,
+      color: "green"
+    },
+    {
+      id: "business",
+      title: "Business Partner",
+      subtitle: "(Business)",
+      description: "Register your business and expand your reach",
+      icon: Building2,
+      color: "purple"
+    }
+  ];
+
+  const handleSelectType = (typeId) => {
+    setSelectedUserType(typeId);
+    setStep("phone");
+  };
 
   const handleSendOTP = async (e) => {
     e.preventDefault();
@@ -485,14 +534,21 @@ const LoginPage = () => {
           navigate("/profile");
         }
       } else {
-        // New user - verify OTP then register
+        // New user - verify OTP then go to appropriate registration
         const res = await axios.post(`${API}/auth/verify-otp`, { 
           phone_or_email: phoneOrEmail, 
           otp 
         });
         
         if (res.data.is_new_user) {
-          setStep("register");
+          // Redirect to appropriate registration based on selected type
+          if (selectedUserType === "associate") {
+            navigate("/register-associate", { state: { phone: phoneOrEmail } });
+          } else if (selectedUserType === "business") {
+            navigate("/partner", { state: { phone: phoneOrEmail } });
+          } else {
+            setStep("register");
+          }
         } else {
           login(res.data.user, "customer");
           navigate("/");
@@ -519,15 +575,20 @@ const LoginPage = () => {
         phone: phoneOrEmail.includes("@") ? "" : phoneOrEmail,
         email: phoneOrEmail.includes("@") ? phoneOrEmail : "",
         city: newUserData.city,
+        user_type: "customer"
       };
       
       const res = await axios.post(`${API}/auth/register`, userData);
-      login(res.data);
+      login(res.data, "customer");
       navigate("/");
     } catch (err) {
       setError("Registration failed");
     }
     setLoading(false);
+  };
+
+  const getTypeInfo = () => {
+    return userTypes.find(t => t.id === selectedUserType);
   };
 
   return (
@@ -538,10 +599,14 @@ const LoginPage = () => {
             <MilanamLogo />
           </div>
           <h1 className="text-2xl font-bold text-blue-900 italic">
-            {step === "register" ? "Complete Your Profile" : "WELCOME BACK"}
+            {step === "select-type" && "LOGIN / SIGN UP"}
+            {step === "phone" && "WELCOME"}
+            {step === "otp" && "VERIFY OTP"}
+            {step === "register" && "Complete Your Profile"}
           </h1>
           <p className="text-gray-600 mt-2">
-            {step === "phone" && "Login to access your account"}
+            {step === "select-type" && "Choose how you want to use Milanam"}
+            {step === "phone" && getTypeInfo()?.description}
             {step === "otp" && "Enter the OTP sent to your device"}
             {step === "register" && "Tell us about yourself"}
           </p>
@@ -553,8 +618,69 @@ const LoginPage = () => {
           </div>
         )}
 
+        {/* Step 1: Select User Type */}
+        {step === "select-type" && (
+          <div className="space-y-4">
+            {userTypes.map((type) => {
+              const Icon = type.icon;
+              const colorClasses = {
+                blue: "border-blue-200 hover:border-blue-500 hover:bg-blue-50",
+                green: "border-green-200 hover:border-green-500 hover:bg-green-50",
+                purple: "border-purple-200 hover:border-purple-500 hover:bg-purple-50"
+              };
+              const iconColors = {
+                blue: "bg-blue-100 text-blue-600",
+                green: "bg-green-100 text-green-600",
+                purple: "bg-purple-100 text-purple-600"
+              };
+              const badgeColors = {
+                blue: "bg-blue-500",
+                green: "bg-green-500",
+                purple: "bg-purple-500"
+              };
+              
+              return (
+                <button
+                  key={type.id}
+                  onClick={() => handleSelectType(type.id)}
+                  className={`w-full p-4 border-2 rounded-xl text-left transition-all ${colorClasses[type.color]}`}
+                  data-testid={`login-type-${type.id}`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center ${iconColors[type.color]}`}>
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-gray-900">{type.title}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs text-white ${badgeColors[type.color]}`}>
+                          {type.subtitle}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-500 mt-1">{type.description}</p>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Step 2: Enter Phone */}
         {step === "phone" && (
           <form onSubmit={handleSendOTP} className="space-y-4">
+            {/* Show selected type badge */}
+            {selectedUserType && (
+              <div className="flex items-center justify-center gap-2 mb-4">
+                <span className={`px-3 py-1 rounded-full text-sm font-medium text-white ${
+                  selectedUserType === "customer" ? "bg-blue-500" :
+                  selectedUserType === "associate" ? "bg-green-500" : "bg-purple-500"
+                }`}>
+                  {getTypeInfo()?.subtitle}
+                </span>
+              </div>
+            )}
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Mobile Number or Email
@@ -576,11 +702,31 @@ const LoginPage = () => {
             >
               {loading ? "Sending..." : "SEND OTP"}
             </button>
+            <button
+              type="button"
+              onClick={() => { setStep("select-type"); setSelectedUserType(null); }}
+              className="w-full py-2 text-blue-600 hover:text-blue-800 text-sm"
+            >
+              ← Change login type
+            </button>
           </form>
         )}
 
+        {/* Step 3: Verify OTP */}
         {step === "otp" && (
           <form onSubmit={handleVerifyOTP} className="space-y-4">
+            {/* Show selected type badge */}
+            {selectedUserType && (
+              <div className="flex items-center justify-center gap-2 mb-4">
+                <span className={`px-3 py-1 rounded-full text-sm font-medium text-white ${
+                  selectedUserType === "customer" ? "bg-blue-500" :
+                  selectedUserType === "associate" ? "bg-green-500" : "bg-purple-500"
+                }`}>
+                  {getTypeInfo()?.subtitle}
+                </span>
+              </div>
+            )}
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Enter 6 Digit OTP
@@ -614,8 +760,15 @@ const LoginPage = () => {
           </form>
         )}
 
+        {/* Step 4: Register (for customers only) */}
         {step === "register" && (
           <form onSubmit={handleRegister} className="space-y-4">
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <span className="px-3 py-1 rounded-full text-sm font-medium text-white bg-blue-500">
+                (Customer)
+              </span>
+            </div>
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Your Name
@@ -647,13 +800,6 @@ const LoginPage = () => {
               {loading ? "Registering..." : "COMPLETE REGISTRATION"}
             </button>
           </form>
-        )}
-
-        {step === "phone" && (
-          <p className="text-center mt-6 text-gray-600">
-            Don't have an account?{" "}
-            <span className="text-blue-600 font-medium">Register Now</span>
-          </p>
         )}
       </div>
     </div>
@@ -964,6 +1110,15 @@ const ProfilePage = () => {
   // Get display name based on user type
   const displayName = userType === "business" ? user.business_name || user.owner_name : user.name;
   const displaySubtitle = userType === "business" ? user.owner_name : null;
+  
+  // User type labels with descriptions
+  const userTypeLabels = {
+    business: { label: "Business", subtitle: "(Business Partner)", color: "bg-purple-500" },
+    associate: { label: "Associate", subtitle: "(Service Provider)", color: "bg-green-500" },
+    customer: { label: "Customer", subtitle: "(User)", color: "bg-blue-500" },
+    user: { label: "Customer", subtitle: "(User)", color: "bg-blue-500" }
+  };
+  const typeInfo = userTypeLabels[userType] || userTypeLabels.customer;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 pt-20 pb-24" data-testid="profile-page">
@@ -979,13 +1134,10 @@ const ProfilePage = () => {
               />
             </div>
             <div className="flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-2xl font-bold">{displayName}</h1>
-                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                  userType === "business" ? "bg-purple-500" :
-                  userType === "associate" ? "bg-green-500" : "bg-blue-500"
-                }`}>
-                  {userType === "business" ? "Business" : userType === "associate" ? "Associate" : "Customer"}
+                <span className={`px-2 py-1 rounded-full text-xs font-medium ${typeInfo.color}`}>
+                  {typeInfo.label} {typeInfo.subtitle}
                 </span>
               </div>
               {displaySubtitle && (

@@ -81,6 +81,22 @@ Build Milanam service marketplace with:
 - Backend: 100% tests passed
 - Frontend: 90% tests passed (auth redirect working as designed)
 
+## Login Flow
+
+### Step 1: Select User Type
+Users choose from 3 options with clear descriptions:
+1. **Hire an Associate** (Customer) - Blue - "Looking to hire skilled professionals"
+2. **I'm an Associate** (Service Provider) - Green - "Offer your services and connect with customers"
+3. **Business Partner** (Business) - Purple - "Register your business and expand your reach"
+
+### Step 2: Enter Phone & Verify OTP
+- Shows selected user type badge
+- "← Change login type" option to go back
+
+### Profile Display
+- **Top Navbar**: Shows name + colored badge (Customer/Associate/Business)
+- **Profile Header**: Shows full label like "Associate (Service Provider)" or "Business (Business Partner)"
+
 ## Demo Accounts (for testing)
 | Type | Phone | Name | City |
 |------|-------|------|------|
