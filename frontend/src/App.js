@@ -1116,6 +1116,7 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
   const [formData, setFormData] = useState(user);
   const [loading, setLoading] = useState(false);
   const [activeSection, setActiveSection] = useState("basic");
+  const [showSavedPopup, setShowSavedPopup] = useState(false);
 
   const serviceOptions = [
     "Plumbing", "Electrical", "Carpentry", "Painting", "Cleaning",
@@ -1148,8 +1149,13 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
       const res = await axios.put(endpoint, formData);
       const updatedData = res.data.user || res.data.associate || res.data.business;
       onUpdate(updatedData);
-      alert("Profile updated successfully!");
-      onClose();
+      
+      // Show saved popup and close after 0.5 seconds
+      setShowSavedPopup(true);
+      setTimeout(() => {
+        setShowSavedPopup(false);
+        onClose();
+      }, 500);
     } catch (error) {
       console.error("Error updating profile:", error);
       alert("Failed to update profile");
@@ -1175,6 +1181,16 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" data-testid="edit-profile-modal">
+      {/* Saved Popup */}
+      {showSavedPopup && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center pointer-events-none">
+          <div className="bg-green-500 text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-pulse">
+            <CheckCircle2 className="w-6 h-6" />
+            <span className="text-lg font-bold">Saved!</span>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl">
         <div className="sticky top-0 bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
           <h2 className="text-xl font-bold">Edit Profile</h2>

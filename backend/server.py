@@ -252,12 +252,14 @@ async def get_user(user_id: str):
 async def update_user(user_id: str, update_data: UserUpdate):
     """Update user profile"""
     update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
-    if not update_dict:
-        raise HTTPException(status_code=400, detail="No data to update")
     
-    result = await db.users.update_one({"id": user_id}, {"$set": update_dict})
-    if result.modified_count == 0:
+    # Check if user exists first
+    existing = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not existing:
         raise HTTPException(status_code=404, detail="User not found")
+    
+    if update_dict:
+        await db.users.update_one({"id": user_id}, {"$set": update_dict})
     
     updated_user = await db.users.find_one({"id": user_id}, {"_id": 0})
     return {"success": True, "user": updated_user}
@@ -400,12 +402,14 @@ async def update_associate(associate_id: str, update_data: AssociateUpdate):
 async def update_associate_by_phone(phone: str, update_data: AssociateUpdate):
     """Update associate profile by phone"""
     update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
-    if not update_dict:
-        raise HTTPException(status_code=400, detail="No data to update")
     
-    result = await db.associates.update_one({"phone": phone}, {"$set": update_dict})
-    if result.modified_count == 0:
+    # Check if associate exists first
+    existing = await db.associates.find_one({"phone": phone}, {"_id": 0})
+    if not existing:
         raise HTTPException(status_code=404, detail="Associate not found")
+    
+    if update_dict:
+        await db.associates.update_one({"phone": phone}, {"$set": update_dict})
     
     updated = await db.associates.find_one({"phone": phone}, {"_id": 0})
     return {"success": True, "associate": updated}
@@ -452,12 +456,14 @@ async def update_business(business_id: str, update_data: BusinessUpdate):
 async def update_business_by_phone(phone: str, update_data: BusinessUpdate):
     """Update business profile by phone"""
     update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
-    if not update_dict:
-        raise HTTPException(status_code=400, detail="No data to update")
     
-    result = await db.businesses.update_one({"phone": phone}, {"$set": update_dict})
-    if result.modified_count == 0:
+    # Check if business exists first
+    existing = await db.businesses.find_one({"phone": phone}, {"_id": 0})
+    if not existing:
         raise HTTPException(status_code=404, detail="Business not found")
+    
+    if update_dict:
+        await db.businesses.update_one({"phone": phone}, {"$set": update_dict})
     
     updated = await db.businesses.find_one({"phone": phone}, {"_id": 0})
     return {"success": True, "business": updated}
