@@ -451,11 +451,10 @@ const CreatePostModal = ({ onClose }) => {
 const LoginPage = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
-  const [step, setStep] = useState("select-type"); // select-type, phone, otp, register
+  const [step, setStep] = useState("select-type"); // select-type, phone, otp
   const [selectedUserType, setSelectedUserType] = useState(null);
   const [phoneOrEmail, setPhoneOrEmail] = useState("");
   const [otp, setOtp] = useState("");
-  const [newUserData, setNewUserData] = useState({ name: "", city: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -491,6 +490,9 @@ const LoginPage = () => {
     setStep("phone");
   };
 
+  const [existingUserData, setExistingUserData] = useState(null);
+  const [newUserName, setNewUserName] = useState("");
+
   const handleSendOTP = async (e) => {
     e.preventDefault();
     if (!phoneOrEmail) {
@@ -501,6 +503,14 @@ const LoginPage = () => {
     setLoading(true);
     setError("");
     try {
+      // Check if user exists first
+      const userCheck = await axios.get(`${API}/auth/user-by-phone/${phoneOrEmail}`);
+      if (userCheck.data.found) {
+        setExistingUserData(userCheck.data);
+      } else {
+        setExistingUserData(null);
+      }
+      
       await axios.post(`${API}/auth/send-otp`, { phone_or_email: phoneOrEmail });
       setStep("otp");
     } catch (err) {
@@ -516,79 +526,94 @@ const LoginPage = () => {
       return;
     }
     
-    setLoading(true);
-    setError("");
-    try {
-      // First check what type of user this is
-      const userCheck = await axios.get(`${API}/auth/user-by-phone/${phoneOrEmail}`);
-      
-      if (userCheck.data.found) {
-        // Existing user - verify OTP
-        const res = await axios.post(`${API}/auth/verify-otp`, { 
-          phone_or_email: phoneOrEmail, 
-          otp 
-        });
-        
-        if (res.data.success) {
-          login(userCheck.data.data, userCheck.data.type);
-          navigate("/profile");
-        }
-      } else {
-        // New user - verify OTP then go to appropriate registration
-        const res = await axios.post(`${API}/auth/verify-otp`, { 
-          phone_or_email: phoneOrEmail, 
-          otp 
-        });
-        
-        if (res.data.is_new_user) {
-          // Redirect to appropriate registration based on selected type
-          if (selectedUserType === "associate") {
-            navigate("/register-associate", { state: { phone: phoneOrEmail } });
-          } else if (selectedUserType === "business") {
-            navigate("/partner", { state: { phone: phoneOrEmail } });
-          } else {
-            setStep("register");
-          }
-        } else {
-          login(res.data.user, "customer");
-          navigate("/");
-        }
-      }
-    } catch (err) {
-      setError("Invalid OTP. Use 123456 for testing.");
-    }
-    setLoading(false);
-  };
-
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    if (!newUserData.name || !newUserData.city) {
-      setError("Please fill all fields");
+    // For new users, require name
+    if (!existingUserData && !newUserName.trim()) {
+      setError("Please enter your full name");
       return;
     }
     
     setLoading(true);
     setError("");
     try {
-      const userData = {
-        name: newUserData.name,
-        phone: phoneOrEmail.includes("@") ? "" : phoneOrEmail,
-        email: phoneOrEmail.includes("@") ? phoneOrEmail : "",
-        city: newUserData.city,
-        user_type: "customer"
-      };
-      
-      const res = await axios.post(`${API}/auth/register`, userData);
-      login(res.data, "customer");
-      navigate("/");
+      if (existingUserData) {
+        // Existing user - verify OTP and login
+        const res = await axios.post(`${API}/auth/verify-otp`, { 
+          phone_or_email: phoneOrEmail, 
+          otp 
+        });
+        
+        if (res.data.success) {
+          login(existingUserData.data, existingUserData.type);
+          navigate("/profile");
+        }
+      } else {
+        // New user - verify OTP then register based on type
+        const res = await axios.post(`${API}/auth/verify-otp`, { 
+          phone_or_email: phoneOrEmail, 
+          otp 
+        });
+        
+        if (res.data.success || res.data.is_new_user) {
+          // Register based on selected type
+          if (selectedUserType === "associate") {
+            // Register as associate
+            const associateData = {
+              name: newUserName.trim(),
+              phone: phoneOrEmail,
+              city: "Bangalore", // Default, can be updated in profile
+              services: [],
+              experience: "",
+              description: ""
+            };
+            const regRes = await axios.post(`${API}/associates`, associateData);
+            login(regRes.data, "associate");
+            navigate("/profile");
+          } else if (selectedUserType === "business") {
+            // Register as business
+            const businessData = {
+              business_name: newUserName.trim(),
+              owner_name: newUserName.trim(),
+              phone: phoneOrEmail,
+              city: "Bangalore",
+              category: "Other",
+              description: ""
+            };
+            const regRes = await axios.post(`${API}/businesses`, businessData);
+            login(regRes.data, "business");
+            navigate("/profile");
+          } else {
+            // Register as customer
+            const userData = {
+              name: newUserName.trim(),
+              phone: phoneOrEmail,
+              city: "Bangalore",
+              user_type: "customer"
+            };
+            const regRes = await axios.post(`${API}/auth/register`, userData);
+            login(regRes.data, "customer");
+            navigate("/profile");
+          }
+        }
+      }
     } catch (err) {
-      setError("Registration failed");
+      console.error("Error:", err);
+      setError("Invalid OTP. Use 123456 for testing.");
     }
     setLoading(false);
-  };
+  }; 
 
   const getTypeInfo = () => {
     return userTypes.find(t => t.id === selectedUserType);
+  };
+
+  // Get existing user's display name
+  const getExistingUserName = () => {
+    if (!existingUserData) return null;
+    const data = existingUserData.data;
+    if (existingUserData.type === "business") {
+      return data.business_name || data.owner_name;
+    }
+    return data.name;
   };
 
   return (
@@ -726,6 +751,27 @@ const LoginPage = () => {
                 </span>
               </div>
             )}
+
+            {/* Show existing user's name or ask for new user's name */}
+            {existingUserData ? (
+              <div className="bg-green-50 border-2 border-green-200 rounded-xl p-4 text-center mb-4">
+                <p className="text-sm text-green-600 mb-1">Welcome back!</p>
+                <p className="text-xl font-bold text-green-800">{getExistingUserName()}</p>
+                <p className="text-xs text-green-600 mt-1">{phoneOrEmail}</p>
+              </div>
+            ) : (
+              <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 mb-4">
+                <p className="text-sm text-blue-600 mb-2 text-center">New to Milanam? Enter your name</p>
+                <input
+                  type="text"
+                  value={newUserName}
+                  onChange={(e) => setNewUserName(e.target.value)}
+                  placeholder={selectedUserType === "business" ? "Enter business name" : "Enter your full name"}
+                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500 bg-white"
+                  data-testid="new-user-name-input"
+                />
+              </div>
+            )}
             
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -748,7 +794,7 @@ const LoginPage = () => {
               className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors disabled:opacity-50"
               data-testid="verify-otp-button"
             >
-              {loading ? "Verifying..." : "VERIFY OTP"}
+              {loading ? "Verifying..." : existingUserData ? "VERIFY & LOGIN" : "VERIFY & REGISTER"}
             </button>
             <button
               type="button"
@@ -756,48 +802,6 @@ const LoginPage = () => {
               className="w-full py-2 text-blue-600 hover:text-blue-800 text-sm"
             >
               Change number/email
-            </button>
-          </form>
-        )}
-
-        {/* Step 4: Register (for customers only) */}
-        {step === "register" && (
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div className="flex items-center justify-center gap-2 mb-4">
-              <span className="px-3 py-1 rounded-full text-sm font-medium text-white bg-blue-500">
-                (Customer)
-              </span>
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Your Name
-              </label>
-              <input
-                type="text"
-                value={newUserData.name}
-                onChange={(e) => setNewUserData({ ...newUserData, name: e.target.value })}
-                placeholder="Enter your full name"
-                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500"
-                data-testid="register-name-input"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Your City
-              </label>
-              <CitySelect 
-                value={newUserData.city}
-                onChange={(city) => setNewUserData({ ...newUserData, city })}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors disabled:opacity-50"
-              data-testid="complete-registration-button"
-            >
-              {loading ? "Registering..." : "COMPLETE REGISTRATION"}
             </button>
           </form>
         )}
