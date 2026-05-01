@@ -1560,6 +1560,7 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [showCompleteModal, setShowCompleteModal] = useState(false);
 
   // Load messages when chat is opened
   useEffect(() => {
@@ -1686,6 +1687,36 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
             <MessageCircle className="w-4 h-4" />
             {showChat ? "Hide" : "Open"} Chat
           </button>
+        </div>
+
+        {/* Cancel and Complete Buttons */}
+        <div className="flex gap-2 mt-3">
+          <button
+            onClick={async () => {
+              if (window.confirm("Are you sure you want to cancel this scheduled visit?")) {
+                try {
+                  await axios.put(`${API}/posts/${post.id}/cancel?cancelled_by=${isServiceProvider ? 'service_provider' : 'customer'}`);
+                  alert("Visit cancelled. " + (isServiceProvider ? "Customer will be notified." : "You can view other quotations."));
+                  window.location.reload();
+                } catch (e) {
+                  alert("Failed to cancel visit");
+                }
+              }
+            }}
+            className="flex-1 py-2 px-4 rounded-lg font-medium flex items-center justify-center gap-2 bg-red-100 text-red-700 hover:bg-red-200 transition-colors"
+          >
+            <XCircle className="w-4 h-4" />
+            Cancel Visit
+          </button>
+          {isServiceProvider && (
+            <button
+              onClick={() => setShowCompleteModal(true)}
+              className="flex-1 py-2 px-4 rounded-lg font-medium flex items-center justify-center gap-2 bg-green-600 text-white hover:bg-green-700 transition-colors"
+            >
+              <CheckCircle className="w-4 h-4" />
+              Complete Visit
+            </button>
+          )}
         </div>
       </div>
 
@@ -1815,6 +1846,165 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
           </div>
         </div>
       )}
+
+      {/* Complete Visit Modal */}
+      {showCompleteModal && (
+        <CompleteVisitModal
+          post={post}
+          acceptedQuote={acceptedQuote}
+          formatCurrency={formatCurrency}
+          onClose={() => setShowCompleteModal(false)}
+          onComplete={() => {
+            setShowCompleteModal(false);
+            window.location.reload();
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+// Complete Visit Modal - Generate Invoice with actual costs
+const CompleteVisitModal = ({ post, acceptedQuote, formatCurrency, onClose, onComplete }) => {
+  const [items, setItems] = useState([
+    { description: "Site Visit Charge", amount: acceptedQuote?.site_visit_charge || 50 },
+  ]);
+  const [newItem, setNewItem] = useState({ description: "", amount: 0 });
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const addItem = () => {
+    if (newItem.description && newItem.amount > 0) {
+      setItems([...items, { ...newItem }]);
+      setNewItem({ description: "", amount: 0 });
+    }
+  };
+
+  const removeItem = (index) => {
+    if (index === 0) return; // Don't remove site visit charge
+    setItems(items.filter((_, i) => i !== index));
+  };
+
+  const totalAmount = items.reduce((sum, item) => sum + (item.amount || 0), 0);
+
+  const handleComplete = async () => {
+    if (items.length === 0) {
+      alert("Please add at least one item to the invoice");
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      await axios.put(`${API}/posts/${post.id}/complete-with-invoice`, {
+        items,
+        total_amount: totalAmount,
+        notes
+      });
+      alert("Visit completed! Invoice generated successfully.");
+      onComplete();
+    } catch (e) {
+      console.error("Error completing visit:", e);
+      alert("Failed to complete visit");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="sticky top-0 bg-green-600 text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
+          <div>
+            <h2 className="text-xl font-bold">Complete Visit & Generate Invoice</h2>
+            <p className="text-xs text-green-200">Post ID: {post.id?.slice(0, 8).toUpperCase()}</p>
+          </div>
+          <button onClick={onClose} className="p-1 hover:bg-green-500 rounded-full transition-colors">
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-5">
+          {/* Service Summary */}
+          <div className="p-4 bg-gray-50 rounded-xl">
+            <h3 className="font-bold text-gray-900">{post.title}</h3>
+            <p className="text-sm text-gray-600 mt-1">{post.service_type} • {post.contact_name}</p>
+          </div>
+
+          {/* Invoice Items */}
+          <div>
+            <h4 className="font-semibold text-gray-700 mb-3">Invoice Items</h4>
+            <div className="space-y-2">
+              {items.map((item, idx) => (
+                <div key={idx} className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg">
+                  <span className="flex-1 text-sm">{item.description}</span>
+                  <span className="font-medium text-green-700">{formatCurrency(item.amount)}</span>
+                  {idx > 0 && (
+                    <button onClick={() => removeItem(idx)} className="text-red-500 hover:text-red-700">
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Add Item */}
+            <div className="flex gap-2 mt-3">
+              <input
+                type="text"
+                placeholder="Description (e.g., Labor, Parts)"
+                value={newItem.description}
+                onChange={(e) => setNewItem({ ...newItem, description: e.target.value })}
+                className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm"
+              />
+              <input
+                type="number"
+                placeholder="₹"
+                value={newItem.amount || ""}
+                onChange={(e) => setNewItem({ ...newItem, amount: parseInt(e.target.value) || 0 })}
+                className="w-24 px-3 py-2 border border-gray-200 rounded-lg text-sm"
+              />
+              <button
+                onClick={addItem}
+                className="px-3 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Total */}
+          <div className="p-4 bg-green-50 rounded-xl flex justify-between items-center">
+            <span className="font-semibold text-gray-700">Total Amount</span>
+            <span className="text-2xl font-bold text-green-700">{formatCurrency(totalAmount)}</span>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Notes (optional)</label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={2}
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-green-500 resize-none"
+              placeholder="Any additional notes..."
+            />
+          </div>
+
+          <button
+            onClick={handleComplete}
+            disabled={loading}
+            className="w-full py-4 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {loading ? (
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+            ) : (
+              <>
+                <CheckCircle className="w-5 h-5" />
+                Complete Visit & Generate Invoice
+              </>
+            )}
+          </button>
+        </div>
+      </div>
     </div>
   );
 };

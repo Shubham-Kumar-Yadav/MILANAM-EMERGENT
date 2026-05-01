@@ -602,6 +602,99 @@ async def reject_quotation(post_id: str, quotation_id: str):
     
     return {"success": True}
 
+@api_router.put("/posts/{post_id}/cancel")
+async def cancel_scheduled_visit(post_id: str, cancelled_by: str = "customer"):
+    """Cancel a scheduled visit - reopens post for other quotations"""
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # Reset accepted quotation to cancelled, keep others
+    quotations = post.get("quotations", [])
+    has_other_quotes = False
+    for q in quotations:
+        if q.get("status") == "accepted":
+            q["status"] = "cancelled"
+        elif q.get("status") == "pending":
+            has_other_quotes = True
+    
+    # Set status back to "quoted" if other quotes exist, else "active"
+    new_status = "quoted" if has_other_quotes else "active"
+    
+    await db.posts.update_one(
+        {"id": post_id},
+        {
+            "$set": {
+                "quotations": quotations,
+                "status": new_status,
+                "accepted_quotation_id": None
+            }
+        }
+    )
+    
+    # Create notification
+    notification = {
+        "id": str(uuid.uuid4()),
+        "type": "cancelled",
+        "title": "Visit Cancelled",
+        "message": f"Scheduled visit was cancelled by {cancelled_by}",
+        "service": post.get("service_type", "General"),
+        "post_id": post_id,
+        "time": datetime.now(timezone.utc).isoformat(),
+        "read": False
+    }
+    await db.notifications.insert_one(notification)
+    
+    return {"success": True, "new_status": new_status, "has_other_quotes": has_other_quotes}
+
+class InvoiceData(BaseModel):
+    items: List[dict]  # [{description: str, amount: int}]
+    total_amount: int
+    notes: Optional[str] = None
+
+@api_router.put("/posts/{post_id}/complete-with-invoice")
+async def complete_with_invoice(post_id: str, invoice: InvoiceData):
+    """Complete a visit and generate invoice with actual costs"""
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # Create invoice
+    invoice_data = {
+        "id": str(uuid.uuid4()),
+        "post_id": post_id,
+        "items": invoice.items,
+        "total_amount": invoice.total_amount,
+        "notes": invoice.notes,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Update post with invoice and mark as completed
+    await db.posts.update_one(
+        {"id": post_id},
+        {
+            "$set": {
+                "status": "completed",
+                "invoice": invoice_data
+            }
+        }
+    )
+    
+    # Create notification
+    notification = {
+        "id": str(uuid.uuid4()),
+        "type": "completed",
+        "title": "Service Completed",
+        "message": f"Service completed. Invoice amount: ₹{invoice.total_amount}",
+        "service": post.get("service_type", "General"),
+        "post_id": post_id,
+        "time": datetime.now(timezone.utc).isoformat(),
+        "read": False
+    }
+    await db.notifications.insert_one(notification)
+    
+    return {"success": True, "invoice": invoice_data}
+
 @api_router.put("/posts/{post_id}/complete")
 async def complete_post(post_id: str):
     """Mark a post/service as completed"""
