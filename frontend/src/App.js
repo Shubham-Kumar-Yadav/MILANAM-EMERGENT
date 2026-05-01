@@ -362,13 +362,18 @@ const AuthProvider = ({ children }) => {
   );
 };
 
-// Milanam Logo Component
+// Milanam Logo Component - Text based with condensed font
 const MilanamLogo = () => (
-  <img 
-    src="https://customer-assets.emergentagent.com/job_1f64ae52-8107-4b6f-b0d3-2767d6a3ba7b/artifacts/wi28gm63_MILANAM_LOGO_1%402x.png" 
-    alt="Milanam" 
-    className="h-10 w-auto"
-  />
+  <span 
+    className="text-2xl font-black tracking-tight text-blue-600"
+    style={{ 
+      fontFamily: "'Arial Narrow', 'Helvetica Neue', sans-serif",
+      fontStretch: "condensed",
+      letterSpacing: "-1px"
+    }}
+  >
+    MILANAM
+  </span>
 );
 
 // Top Navigation Bar
