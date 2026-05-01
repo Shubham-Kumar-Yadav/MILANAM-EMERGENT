@@ -365,7 +365,7 @@ const AuthProvider = ({ children }) => {
 // Milanam Logo Component - Text based with condensed font
 const MilanamLogo = () => (
   <span 
-    className="text-2xl font-black tracking-tight text-blue-600"
+    className="text-2xl font-black tracking-tight text-blue-900"
     style={{ 
       fontFamily: "'Arial Narrow', 'Helvetica Neue', sans-serif",
       fontStretch: "condensed",
