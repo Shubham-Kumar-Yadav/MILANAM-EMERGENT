@@ -1829,6 +1829,7 @@ const ProfilePage = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showQuoteModal, setShowQuoteModal] = useState(false);
   const [showCreatePost, setShowCreatePost] = useState(false);
+  const [showEditPost, setShowEditPost] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
   const [profileStats, setProfileStats] = useState(null);
   const [updates, setUpdates] = useState([]);
@@ -1864,15 +1865,20 @@ const ProfilePage = () => {
             setAvailablePosts([]);
           }
         } else {
-          // For customers: fetch their own posts based on status
-          const statusMap = {
-            "sub-home": "active",
-            "scheduled": "scheduled",
-            "followups": "quoted"  // Posts with quotations to review
-          };
+          // For customers: fetch their own posts
           if (user.id) {
-            const res = await axios.get(`${API}/posts/user/${user.id}?status=${statusMap[activeTab]}`);
-            setPosts(res.data);
+            if (activeTab === "sub-home") {
+              // Show ALL posts (active, quoted) in My Requests
+              const res = await axios.get(`${API}/posts/user/${user.id}`);
+              setPosts(res.data.filter(p => p.status !== "scheduled" && p.status !== "completed"));
+            } else if (activeTab === "scheduled") {
+              const res = await axios.get(`${API}/posts/user/${user.id}?status=scheduled`);
+              setPosts(res.data);
+            } else if (activeTab === "followups") {
+              // Show posts with quotations to review
+              const res = await axios.get(`${API}/posts/user/${user.id}?status=quoted`);
+              setPosts(res.data);
+            }
           }
         }
       } catch (e) {
@@ -2234,6 +2240,16 @@ const ProfilePage = () => {
                       const hasQuoted = post.quotations?.some(q => q.associate_id === user.id);
                       return (
                         <div key={post.id} className="bg-white rounded-xl shadow-md p-5 border-l-4 border-blue-500">
+                          {/* Post ID Row */}
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-mono text-gray-400 bg-gray-100 px-2 py-1 rounded">
+                              ID: {post.id?.slice(0, 8).toUpperCase()}
+                            </span>
+                            <span className="px-2 py-1 rounded text-xs font-medium bg-purple-100 text-purple-700">
+                              {post.quotations?.length || 0} Quotes
+                            </span>
+                          </div>
+
                           <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
@@ -2329,29 +2345,81 @@ const ProfilePage = () => {
                     </div>
                   ) : (
                     posts.map((post) => (
-                      <div key={post.id} className="bg-white rounded-xl shadow-md p-4">
+                      <div key={post.id} className="bg-white rounded-xl shadow-md p-4 border-l-4 border-blue-500">
+                        {/* Post ID and Status Row */}
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-mono text-gray-400 bg-gray-100 px-2 py-1 rounded">
+                            ID: {post.id?.slice(0, 8).toUpperCase()}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {/* Urgency Tag */}
+                            <span className={`px-2 py-1 rounded text-xs font-medium ${
+                              post.urgency === "urgent" ? "bg-red-100 text-red-700" :
+                              post.urgency === "flexible" ? "bg-green-100 text-green-700" :
+                              "bg-blue-100 text-blue-700"
+                            }`}>
+                              {post.urgency === "urgent" ? "🔥 Urgent" : post.urgency === "flexible" ? "Flexible" : "Normal"}
+                            </span>
+                            {/* Quote Count */}
+                            <span className="px-2 py-1 rounded text-xs font-medium bg-purple-100 text-purple-700">
+                              {post.quotations?.length || 0} Quotes
+                            </span>
+                            {/* Status */}
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                              post.status === "quoted" ? "bg-orange-100 text-orange-700" :
+                              post.status === "scheduled" ? "bg-green-100 text-green-700" :
+                              "bg-blue-100 text-blue-700"
+                            }`}>
+                              {post.status === "quoted" ? "Has Quotes" : post.status === "scheduled" ? "Scheduled" : "Active"}
+                            </span>
+                          </div>
+                        </div>
+
                         <div className="flex items-start justify-between">
-                          <div>
+                          <div className="flex-1">
                             <div className="flex items-center gap-2 mb-1">
                               <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">{post.service_type || "General"}</span>
                             </div>
                             <h3 className="font-bold text-blue-900">{post.title}</h3>
                             <p className="text-gray-600 text-sm mt-1">{post.description}</p>
                           </div>
-                          <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                            Waiting for quotes
-                          </span>
+                          {/* Edit Button */}
+                          <button
+                            onClick={() => {
+                              setSelectedPost(post);
+                              setShowEditPost(true);
+                            }}
+                            className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            title="Edit Post"
+                          >
+                            <Edit className="w-5 h-5" />
+                          </button>
                         </div>
+
                         <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
                           <span className="flex items-center gap-1">
                             <MapPin className="w-3 h-3" />
-                            {post.city}
+                            {post.location || post.city}
                           </span>
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
                             {post.preferred_date || "Flexible"}
                           </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {post.preferred_time || "Anytime"}
+                          </span>
                         </div>
+
+                        {/* View Quotations Button if has quotes */}
+                        {post.quotations && post.quotations.length > 0 && (
+                          <button
+                            onClick={() => setActiveTab("followups")}
+                            className="w-full mt-3 py-2 bg-purple-50 text-purple-700 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors"
+                          >
+                            View {post.quotations.length} Quotation{post.quotations.length > 1 ? 's' : ''}
+                          </button>
+                        )}
                       </div>
                     ))
                   )}
@@ -2639,9 +2707,176 @@ const ProfilePage = () => {
           setRefreshKey(prev => prev + 1);
         }} />
       )}
+
+      {/* Edit Post Modal for Customers */}
+      {showEditPost && selectedPost && (
+        <EditPostModal 
+          post={selectedPost}
+          onClose={() => {
+            setShowEditPost(false);
+            setSelectedPost(null);
+          }}
+          onSuccess={() => {
+            setShowEditPost(false);
+            setSelectedPost(null);
+            setRefreshKey(prev => prev + 1);
+          }}
+        />
+      )}
     </div>
   );
 };
+
+
+// Edit Post Modal - For Customers to edit their posts
+const EditPostModal = ({ post, onClose, onSuccess }) => {
+  const [formData, setFormData] = useState({
+    title: post.title || "",
+    description: post.description || "",
+    service_type: post.service_type || "",
+    location: post.location || "",
+    city: post.city || "",
+    preferred_date: post.preferred_date || "",
+    preferred_time: post.preferred_time || "",
+    urgency: post.urgency || "normal",
+    contact_name: post.contact_name || "",
+    contact_phone: post.contact_phone || "",
+  });
+  const [loading, setLoading] = useState(false);
+
+  const serviceTypes = [
+    "Plumbing", "Electrical", "Carpentry", "Painting", "AC Repair", 
+    "Deep Cleaning", "Pest Control", "Appliance Repair", "Masonry",
+    "Roofing", "Flooring", "Interior Design", "Other"
+  ];
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await axios.put(`${API}/posts/${post.id}`, formData);
+      alert("Post updated successfully!");
+      onSuccess();
+    } catch (error) {
+      console.error("Error updating post:", error);
+      alert("Failed to update post");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="sticky top-0 bg-blue-700 text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
+          <div>
+            <h2 className="text-xl font-bold">Edit Enquiry</h2>
+            <p className="text-xs text-blue-200">ID: {post.id?.slice(0, 8).toUpperCase()}</p>
+          </div>
+          <button onClick={onClose} className="p-1 hover:bg-blue-600 rounded-full transition-colors">
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Service Type</label>
+            <select
+              value={formData.service_type}
+              onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
+              className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 bg-white"
+            >
+              <option value="">Select service type</option>
+              {serviceTypes.map(type => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </div>
+
+          <input
+            type="text"
+            placeholder="Title"
+            value={formData.title}
+            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+            className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500"
+          />
+
+          <textarea
+            placeholder="Description"
+            value={formData.description}
+            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            rows={3}
+            className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 resize-none"
+          />
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Urgency Level</label>
+            <div className="flex gap-2">
+              {["urgent", "normal", "flexible"].map(opt => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setFormData({ ...formData, urgency: opt })}
+                  className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    formData.urgency === opt
+                      ? opt === "urgent" ? "bg-red-500 text-white" 
+                        : opt === "normal" ? "bg-blue-500 text-white"
+                        : "bg-green-500 text-white"
+                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  }`}
+                >
+                  {opt === "urgent" ? "🔥 Urgent" : opt.charAt(0).toUpperCase() + opt.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Preferred Date</label>
+              <input
+                type="date"
+                value={formData.preferred_date}
+                onChange={(e) => setFormData({ ...formData, preferred_date: e.target.value })}
+                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Preferred Time</label>
+              <select
+                value={formData.preferred_time}
+                onChange={(e) => setFormData({ ...formData, preferred_time: e.target.value })}
+                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 bg-white"
+              >
+                <option value="">Select time</option>
+                <option value="morning">Morning (8-12)</option>
+                <option value="afternoon">Afternoon (12-4)</option>
+                <option value="evening">Evening (4-8)</option>
+                <option value="anytime">Anytime</option>
+              </select>
+            </div>
+          </div>
+
+          <input
+            type="text"
+            placeholder="Location"
+            value={formData.location}
+            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+            className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500"
+          />
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors disabled:opacity-50"
+          >
+            {loading ? "Updating..." : "Update Enquiry"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 
 // Quotation Modal - For Associates/Business to submit quotes
 const QuotationModal = ({ post, user, userType, onClose, onSuccess }) => {
