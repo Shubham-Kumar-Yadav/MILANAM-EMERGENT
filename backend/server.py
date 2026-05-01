@@ -1119,216 +1119,126 @@ async def get_cities():
 
 @api_router.post("/seed-demo-data")
 async def seed_demo_data():
-    """Seed demo accounts for testing - All in Bangalore"""
+    """Seed demo accounts for testing - Clear old data and add new accounts"""
     
-    # Demo Business Partners (Partner with us) - 1111111111, 2222222222 - Bangalore
-    business_partners = [
-        {
-            "id": str(uuid.uuid4()),
-            "business_name": "Krishna Constructions",
-            "owner_name": "Ramesh Sharma",
-            "phone": "1111111111",
-            "email": "ramesh@krishnaconstructions.com",
-            "city": "Bangalore",
-            "category": "Construction",
-            "description": "Leading construction company with 15+ years experience",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "business_name": "Sharma Electricals",
-            "owner_name": "Vijay Kumar",
-            "phone": "2222222222",
-            "email": "vijay@sharmaelectricals.com",
-            "city": "Bangalore",
-            "category": "Electrical",
-            "description": "Professional electrical services for residential and commercial",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
-    # Demo Associates (Register as associate) - 3333333333, 4444444444 - Bangalore
-    associates = [
-        {
-            "id": str(uuid.uuid4()),
-            "name": "Suresh Yadav",
-            "phone": "3333333333",
-            "email": "suresh.yadav@email.com",
-            "city": "Bangalore",
-            "services": ["Plumbing", "Painting", "Carpentry"],
-            "experience": "8 years",
-            "description": "Experienced plumber and painter, available for all types of residential work",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "name": "Manoj Singh",
-            "phone": "4444444444",
-            "email": "manoj.singh@email.com",
-            "city": "Bangalore",
-            "services": ["Electrician", "AC Repair", "Appliance Repair"],
-            "experience": "10 years",
-            "description": "Certified electrician with expertise in home and industrial electrical work",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
-    # Demo Customer (Hire associate) - 5555555555 - Bangalore
-    customers = [
-        {
-            "id": str(uuid.uuid4()),
-            "name": "Priya Mehta",
-            "phone": "5555555555",
-            "email": "priya.mehta@email.com",
-            "city": "Bangalore",
-            "user_type": "customer",
-            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=priya",
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
-    # Insert data (skip if already exists)
-    results = {"businesses": 0, "associates": 0, "customers": 0}
-    
-    for bp in business_partners:
-        existing = await db.businesses.find_one({"phone": bp["phone"]})
-        if not existing:
-            await db.businesses.insert_one(bp)
-            results["businesses"] += 1
-    
-    for assoc in associates:
-        existing = await db.associates.find_one({"phone": assoc["phone"]})
-        if not existing:
-            await db.associates.insert_one(assoc)
-            results["associates"] += 1
-    
-    for cust in customers:
-        existing = await db.users.find_one({"phone": cust["phone"]})
-        if not existing:
-            await db.users.insert_one(cust)
-            results["customers"] += 1
-    
-    return {
-        "success": True,
-        "message": "Demo data seeded successfully - All accounts in Bangalore",
-        "created": results,
-        "demo_accounts": {
-            "business_partners": ["1111111111", "2222222222"],
-            "associates": ["3333333333", "4444444444"],
-            "customers": ["5555555555"],
-            "city": "Bangalore"
-        }
-    }
-
-@api_router.post("/reset-demo-data")
-async def reset_demo_data():
-    """Clear all data and re-seed with correct demo accounts"""
-    # Clear all collections
-    await db.businesses.delete_many({})
-    await db.associates.delete_many({})
+    # Clear all existing data first
     await db.users.delete_many({})
+    await db.associates.delete_many({})
+    await db.businesses.delete_many({})
     await db.posts.delete_many({})
-    await db.contacts.delete_many({})
     
-    # Re-seed with correct data (all in Bangalore)
-    business_partners = [
-        {
-            "id": str(uuid.uuid4()),
-            "business_name": "Krishna Constructions",
-            "owner_name": "Ramesh Sharma",
-            "phone": "1111111111",
-            "email": "ramesh@krishnaconstructions.com",
-            "city": "Bangalore",
-            "category": "Construction",
-            "description": "Leading construction company with 15+ years experience",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "business_name": "Sharma Electricals",
-            "owner_name": "Vijay Kumar",
-            "phone": "2222222222",
-            "email": "vijay@sharmaelectricals.com",
-            "city": "Bangalore",
-            "category": "Electrical",
-            "description": "Professional electrical services for residential and commercial",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
-    associates = [
-        {
-            "id": str(uuid.uuid4()),
-            "name": "Suresh Yadav",
-            "phone": "3333333333",
-            "email": "suresh.yadav@email.com",
-            "city": "Bangalore",
-            "services": ["Plumbing", "Painting", "Carpentry"],
-            "experience": "8 years",
-            "description": "Experienced plumber and painter, available for all types of residential work",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "name": "Manoj Singh",
-            "phone": "4444444444",
-            "email": "manoj.singh@email.com",
-            "city": "Bangalore",
-            "services": ["Electrician", "AC Repair", "Appliance Repair"],
-            "experience": "10 years",
-            "description": "Certified electrician with expertise in home and industrial electrical work",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
+    # Demo Users (Hire an Associate) - 1111111111 (testU1), 2222222222 (testU2)
     customers = [
         {
             "id": str(uuid.uuid4()),
-            "name": "Priya Mehta",
-            "phone": "5555555555",
-            "email": "priya.mehta@email.com",
+            "name": "testU1",
+            "phone": "1111111111",
+            "email": "testu1@milanam.com",
             "city": "Bangalore",
+            "full_address": "Koramangala, Bangalore",
             "user_type": "customer",
-            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=priya",
+            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=testU1",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "name": "testU2",
+            "phone": "2222222222",
+            "email": "testu2@milanam.com",
+            "city": "Bangalore",
+            "full_address": "Indiranagar, Bangalore",
+            "user_type": "customer",
+            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=testU2",
             "created_at": datetime.now(timezone.utc).isoformat()
         }
     ]
     
-    # Insert fresh data
-    for bp in business_partners:
-        await db.businesses.insert_one(bp)
+    # Demo Associates (I am an Associate) - 3333333333 (testA3), 4444444444 (testA4)
+    associates = [
+        {
+            "id": str(uuid.uuid4()),
+            "name": "testA3",
+            "phone": "3333333333",
+            "email": "testa3@milanam.com",
+            "city": "Bangalore",
+            "full_address": "HSR Layout, Bangalore",
+            "services": ["Plumbing", "Painting", "Carpentry"],
+            "experience": "5 years",
+            "service_range_km": 15,
+            "about": "Experienced professional providing quality home services",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "name": "testA4",
+            "phone": "4444444444",
+            "email": "testa4@milanam.com",
+            "city": "Bangalore",
+            "full_address": "Whitefield, Bangalore",
+            "services": ["Electrical", "AC Repair", "Appliance Repair"],
+            "experience": "8 years",
+            "service_range_km": 20,
+            "about": "Certified electrician and AC technician with 8 years experience",
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    # Demo Business Partners - 5555555555 (testB5), 6666666666 (testB6)
+    business_partners = [
+        {
+            "id": str(uuid.uuid4()),
+            "business_name": "testB5 Services",
+            "owner_name": "testB5",
+            "phone": "5555555555",
+            "email": "testb5@milanam.com",
+            "city": "Bangalore",
+            "full_address": "Electronic City, Bangalore",
+            "category": "Construction & Renovation",
+            "description": "Full-service construction and renovation company",
+            "service_range_km": 25,
+            "year_of_establishment": 2018,
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "business_name": "testB6 Solutions",
+            "owner_name": "testB6",
+            "phone": "6666666666",
+            "email": "testb6@milanam.com",
+            "city": "Bangalore",
+            "full_address": "Marathahalli, Bangalore",
+            "category": "Electrical & Plumbing",
+            "description": "Professional electrical and plumbing services for homes and offices",
+            "service_range_km": 30,
+            "year_of_establishment": 2015,
+            "verified": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+    ]
+    
+    # Insert all data
+    for cust in customers:
+        await db.users.insert_one(cust)
     
     for assoc in associates:
         await db.associates.insert_one(assoc)
     
-    for cust in customers:
-        await db.users.insert_one(cust)
+    for bp in business_partners:
+        await db.businesses.insert_one(bp)
     
     return {
         "success": True,
-        "message": "Data reset complete - All 5 demo accounts in Bangalore, 0 posts",
-        "demo_accounts": {
-            "business_partners": [
-                {"phone": "1111111111", "name": "Krishna Constructions", "city": "Bangalore"},
-                {"phone": "2222222222", "name": "Sharma Electricals", "city": "Bangalore"}
-            ],
-            "associates": [
-                {"phone": "3333333333", "name": "Suresh Yadav", "city": "Bangalore"},
-                {"phone": "4444444444", "name": "Manoj Singh", "city": "Bangalore"}
-            ],
-            "customers": [
-                {"phone": "5555555555", "name": "Priya Mehta", "city": "Bangalore"}
-            ]
+        "message": "Demo data reset successfully",
+        "accounts": {
+            "users_hire_associate": ["1111111111 (testU1)", "2222222222 (testU2)"],
+            "associates": ["3333333333 (testA3)", "4444444444 (testA4)"],
+            "business_partners": ["5555555555 (testB5)", "6666666666 (testB6)"]
         },
-        "posts": 0
+        "otp": "123456",
+        "city": "Bangalore"
     }
 
 # Root endpoint
