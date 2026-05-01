@@ -353,6 +353,21 @@ async def create_post(post_data: PostCreate, user_id: str):
     doc['created_at'] = doc['created_at'].isoformat()
     
     await db.posts.insert_one(doc)
+    
+    # Create notifications for all associates and businesses in the same city
+    notification = {
+        "id": str(uuid.uuid4()),
+        "type": "new_request",
+        "title": "New Service Request",
+        "message": f"{post_data.contact_name} posted a {post_data.service_type or 'service'} request: {post_data.title}",
+        "service": post_data.service_type or "General",
+        "post_id": post.id,
+        "city": post_data.city,
+        "time": datetime.now(timezone.utc).isoformat(),
+        "read": False
+    }
+    await db.notifications.insert_one(notification)
+    
     return post
 
 @api_router.get("/posts", response_model=List[Post])
@@ -525,6 +540,19 @@ async def submit_quotation(post_id: str, quotation: QuotationSubmit):
             "$set": {"status": "quoted"}
         }
     )
+    
+    # Create notification for customer that a quotation was received
+    notification = {
+        "id": str(uuid.uuid4()),
+        "type": "new_quote",
+        "title": "New Quotation Received",
+        "message": f"{quotation.associate_name} sent a quotation for your request",
+        "service": post.get("service_type", "General"),
+        "post_id": post_id,
+        "time": datetime.now(timezone.utc).isoformat(),
+        "read": False
+    }
+    await db.notifications.insert_one(notification)
     
     return {"success": True, "quotation_id": quote_data["id"]}
 
@@ -728,98 +756,43 @@ async def get_profile_stats(user_type: str, identifier: str):
 @api_router.get("/updates/{user_type}/{identifier}")
 async def get_user_updates(user_type: str, identifier: str):
     """Get updates/notifications for a user"""
-    import random
     from datetime import timedelta
     
     now = datetime.now(timezone.utc)
     
-    # Generate demo updates based on user type
+    # Fetch real notifications from database
+    real_notifications = await db.notifications.find(
+        {},
+        {"_id": 0}
+    ).sort("time", -1).limit(20).to_list(20)
+    
+    if real_notifications and len(real_notifications) > 0:
+        return real_notifications
+    
+    # Fallback to demo updates if no real notifications
     if user_type == "customer" or user_type == "user":
         updates = [
             {
-                "id": 1,
+                "id": "demo-1",
                 "type": "accepted",
                 "title": "Service Request Accepted",
-                "message": "Suresh Yadav accepted your plumbing request",
-                "service": "Plumbing",
+                "message": "An associate accepted your service request",
+                "service": "General",
                 "time": (now - timedelta(hours=2)).isoformat(),
                 "read": False
-            },
-            {
-                "id": 2,
-                "type": "message",
-                "title": "New Message",
-                "message": "You have a new message from Manoj Singh regarding your painting work",
-                "service": "Painting",
-                "time": (now - timedelta(hours=5)).isoformat(),
-                "read": False
-            },
-            {
-                "id": 3,
-                "type": "completed",
-                "title": "Service Completed",
-                "message": "Your electrical repair has been marked as completed",
-                "service": "Electrical",
-                "time": (now - timedelta(days=1)).isoformat(),
-                "read": True
-            },
-            {
-                "id": 4,
-                "type": "cancelled",
-                "title": "Service Cancelled",
-                "message": "Your AC repair request was cancelled by the associate",
-                "service": "AC Repair",
-                "time": (now - timedelta(days=2)).isoformat(),
-                "read": True
             }
         ]
     else:
-        # Associate or Business updates
+        # Associate or Business - show new service requests
         updates = [
             {
-                "id": 1,
+                "id": "demo-1",
                 "type": "new_request",
                 "title": "New Service Request",
-                "message": "Priya Mehta requested plumbing service in your area",
-                "service": "Plumbing",
+                "message": "New service request posted in your area",
+                "service": "General",
                 "time": (now - timedelta(hours=1)).isoformat(),
                 "read": False
-            },
-            {
-                "id": 2,
-                "type": "message",
-                "title": "New Message",
-                "message": "Customer sent a message about the painting project details",
-                "service": "Painting",
-                "time": (now - timedelta(hours=3)).isoformat(),
-                "read": False
-            },
-            {
-                "id": 3,
-                "type": "accepted",
-                "title": "Request Confirmed",
-                "message": "Customer confirmed your visit for tomorrow at 10 AM",
-                "service": "Carpentry",
-                "time": (now - timedelta(hours=6)).isoformat(),
-                "read": True
-            },
-            {
-                "id": 4,
-                "type": "completed",
-                "title": "Payment Received",
-                "message": "Payment of ₹2,500 received for electrical work",
-                "service": "Electrical",
-                "time": (now - timedelta(days=1)).isoformat(),
-                "read": True
-            },
-            {
-                "id": 5,
-                "type": "cancelled",
-                "title": "Request Cancelled",
-                "message": "Customer cancelled the deep cleaning request",
-                "service": "Deep Cleaning",
-                "time": (now - timedelta(days=3)).isoformat(),
-                "read": True
             }
         ]
     

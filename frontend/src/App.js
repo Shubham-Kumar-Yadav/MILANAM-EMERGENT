@@ -1875,9 +1875,9 @@ const ProfilePage = () => {
               const res = await axios.get(`${API}/posts/user/${user.id}?status=scheduled`);
               setPosts(res.data);
             } else if (activeTab === "followups") {
-              // Show posts with quotations to review
-              const res = await axios.get(`${API}/posts/user/${user.id}?status=quoted`);
-              setPosts(res.data);
+              // Show posts with quotations to review (any post that has quotations)
+              const res = await axios.get(`${API}/posts/user/${user.id}`);
+              setPosts(res.data.filter(p => p.quotations && p.quotations.length > 0 && p.status !== "scheduled"));
             }
           }
         }
@@ -2383,17 +2383,35 @@ const ProfilePage = () => {
                             <h3 className="font-bold text-blue-900">{post.title}</h3>
                             <p className="text-gray-600 text-sm mt-1">{post.description}</p>
                           </div>
-                          {/* Edit Button */}
-                          <button
-                            onClick={() => {
-                              setSelectedPost(post);
-                              setShowEditPost(true);
-                            }}
-                            className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                            title="Edit Post"
-                          >
-                            <Edit className="w-5 h-5" />
-                          </button>
+                          {/* Edit & Delete Buttons */}
+                          <div className="flex gap-1">
+                            <button
+                              onClick={() => {
+                                setSelectedPost(post);
+                                setShowEditPost(true);
+                              }}
+                              className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                              title="Edit Post"
+                            >
+                              <Edit className="w-5 h-5" />
+                            </button>
+                            <button
+                              onClick={async () => {
+                                if (window.confirm("Are you sure you want to delete this enquiry?")) {
+                                  try {
+                                    await axios.delete(`${API}/posts/${post.id}`);
+                                    setRefreshKey(prev => prev + 1);
+                                  } catch (e) {
+                                    alert("Failed to delete post");
+                                  }
+                                }
+                              }}
+                              className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                              title="Delete Post"
+                            >
+                              <Trash2 className="w-5 h-5" />
+                            </button>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
