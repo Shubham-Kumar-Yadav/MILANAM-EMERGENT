@@ -1626,101 +1626,94 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg overflow-hidden border border-gray-100">
-      {/* Header with Case ID */}
-      <div className="bg-gradient-to-r from-green-600 to-green-500 px-5 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-            <CheckCircle className="w-5 h-5 text-white" />
-          </div>
+    <div className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100">
+      {/* Compact Header with Case ID */}
+      <div className="bg-gradient-to-r from-green-600 to-green-500 px-4 py-2.5 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <CheckCircle className="w-4 h-4 text-white/90" />
           <div>
-            <p className="text-green-100 text-xs">Scheduled Visit</p>
-            <p className="text-white font-bold">Case #{post.id?.slice(0, 8).toUpperCase()}</p>
+            <span className="text-white/80 text-[10px] uppercase tracking-wide">Case </span>
+            <span className="text-white font-semibold text-sm">#{post.unique_id || post.id?.slice(0, 8).toUpperCase()}</span>
           </div>
         </div>
-        <span className="px-3 py-1 bg-white/20 text-white rounded-full text-xs font-medium">
+        <span className="px-2 py-0.5 bg-white/20 text-white rounded-full text-[10px] font-medium">
           {post.service_type || "General"}
         </span>
       </div>
 
       {/* Main Content */}
-      <div className="p-5">
+      <div className="p-4">
         {/* Title & Description */}
-        <h3 className="font-bold text-lg text-gray-900">{post.title}</h3>
-        <p className="text-gray-500 text-sm mt-1">{post.description}</p>
+        <h3 className="font-semibold text-base text-gray-900 leading-tight">{post.title}</h3>
+        <p className="text-gray-500 text-xs mt-0.5 line-clamp-1">{post.description}</p>
 
-        {/* Schedule & Location Grid */}
-        <div className="grid grid-cols-3 gap-3 mt-4">
-          <div className="bg-blue-50 rounded-xl p-3 text-center">
-            <Calendar className="w-5 h-5 text-blue-600 mx-auto mb-1" />
-            <p className="text-xs text-gray-500">Date</p>
-            <p className="text-sm font-semibold text-gray-800">{post.preferred_date || "TBD"}</p>
+        {/* Compact Schedule & Location Row */}
+        <div className="flex items-center gap-2 mt-3 text-xs">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-50 rounded-lg">
+            <Calendar className="w-3.5 h-3.5 text-blue-600" />
+            <span className="text-gray-700 font-medium">{post.preferred_date || "TBD"}</span>
           </div>
-          <div className="bg-purple-50 rounded-xl p-3 text-center">
-            <Clock className="w-5 h-5 text-purple-600 mx-auto mb-1" />
-            <p className="text-xs text-gray-500">Time</p>
-            <p className="text-sm font-semibold text-gray-800">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-purple-50 rounded-lg">
+            <Clock className="w-3.5 h-3.5 text-purple-600" />
+            <span className="text-gray-700 font-medium">
               {post.preferred_time === "morning" ? "8-12 AM" : 
                post.preferred_time === "afternoon" ? "12-4 PM" :
                post.preferred_time === "evening" ? "4-8 PM" : "Flexible"}
-            </p>
+            </span>
           </div>
-          <div className="bg-orange-50 rounded-xl p-3 text-center">
-            <MapPin className="w-5 h-5 text-orange-600 mx-auto mb-1" />
-            <p className="text-xs text-gray-500">Location</p>
-            <p className="text-sm font-semibold text-gray-800 truncate">{post.location || post.city}</p>
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-orange-50 rounded-lg flex-1 min-w-0">
+            <MapPin className="w-3.5 h-3.5 text-orange-600 flex-shrink-0" />
+            <span className="text-gray-700 font-medium truncate">{post.location || post.city}</span>
           </div>
         </div>
 
-        {/* Contact Person Preview */}
-        <div className="mt-4 p-4 bg-gray-50 rounded-xl flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+        {/* Contact Person - Compact */}
+        <div className="mt-3 p-2.5 bg-gray-50 rounded-lg flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center text-white font-semibold text-sm">
               {contactInfo.name?.charAt(0).toUpperCase()}
             </div>
             <div>
-              <p className="font-semibold text-gray-900">{contactInfo.name}</p>
-              <p className="text-xs text-gray-500">{isServiceProvider ? "Customer" : contactInfo.type || "Service Provider"}</p>
+              <p className="font-medium text-sm text-gray-900 leading-tight">{contactInfo.name}</p>
+              <p className="text-[10px] text-gray-500">{isServiceProvider ? "Customer" : contactInfo.type || "Provider"}</p>
             </div>
           </div>
           <button
             onClick={() => setShowDetails(!showDetails)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
               showDetails ? "bg-blue-600 text-white" : "bg-blue-100 text-blue-700 hover:bg-blue-200"
             }`}
           >
-            {showDetails ? "Hide Details" : "View Details"}
+            {showDetails ? "Hide" : "Details"}
           </button>
         </div>
 
-        {/* Agreed Amount */}
+        {/* Agreed Amount - Compact */}
         {acceptedQuote && (
-          <div className="mt-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl border border-green-100">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-gray-500">Agreed Amount</p>
-                <p className="text-2xl font-bold text-green-600">
-                  {formatCurrency(acceptedQuote.min_estimate)} - {formatCurrency(acceptedQuote.max_estimate)}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs text-gray-500">Site Visit</p>
-                <p className="text-sm font-semibold text-gray-700">{formatCurrency(acceptedQuote.site_visit_charge)}</p>
-              </div>
+          <div className="mt-3 px-3 py-2 bg-green-50 rounded-lg border border-green-100 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] text-gray-500 uppercase tracking-wide">Agreed Amount</p>
+              <p className="text-lg font-bold text-green-600 leading-tight">
+                {formatCurrency(acceptedQuote.min_estimate)} - {formatCurrency(acceptedQuote.max_estimate)}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] text-gray-500">Site Visit</p>
+              <p className="text-sm font-semibold text-gray-700">{formatCurrency(acceptedQuote.site_visit_charge)}</p>
             </div>
           </div>
         )}
 
-        {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-3 mt-4">
+        {/* Action Buttons - Compact */}
+        <div className="flex gap-2 mt-3">
           <button
             onClick={() => setShowChat(!showChat)}
-            className={`py-3 px-4 rounded-xl font-medium flex items-center justify-center gap-2 transition-all ${
-              showChat ? "bg-purple-600 text-white shadow-lg shadow-purple-200" : "bg-purple-50 text-purple-700 hover:bg-purple-100"
+            className={`flex-1 py-2 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all ${
+              showChat ? "bg-purple-600 text-white" : "bg-purple-50 text-purple-700 hover:bg-purple-100"
             }`}
           >
-            <MessageCircle className="w-5 h-5" />
-            {showChat ? "Close Chat" : "Open Chat"}
+            <MessageCircle className="w-3.5 h-3.5" />
+            {showChat ? "Close" : "Chat"}
           </button>
           <button
             onClick={async () => {
@@ -1734,20 +1727,20 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
                 }
               }
             }}
-            className="py-3 px-4 rounded-xl font-medium flex items-center justify-center gap-2 bg-red-50 text-red-600 hover:bg-red-100 transition-all"
+            className="flex-1 py-2 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 bg-red-50 text-red-600 hover:bg-red-100 transition-all"
           >
-            <XCircle className="w-5 h-5" />
-            Cancel Visit
+            <XCircle className="w-3.5 h-3.5" />
+            Cancel
           </button>
         </div>
 
-        {/* Complete Visit Button - Only for Service Provider */}
+        {/* Complete Visit Button - Compact */}
         {isServiceProvider && (
           <button
             onClick={() => setShowCompleteModal(true)}
-            className="w-full mt-3 py-4 rounded-xl font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700 transition-all shadow-lg shadow-green-200"
+            className="w-full mt-2 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700 transition-all shadow-sm"
           >
-            <CheckCircle className="w-5 h-5" />
+            <CheckCircle className="w-3.5 h-3.5" />
             Complete Visit & Generate Invoice
           </button>
         )}

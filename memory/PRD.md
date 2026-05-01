@@ -30,7 +30,17 @@ Build Milanam service marketplace with:
 
 ## What's Been Implemented (March 15, 2026)
 
-### Latest Updates (March 15, 2026)
+### Latest Updates (May 1, 2026)
+
+#### ScheduledServiceCard UI Redesign (May 1, 2026)
+- **Compact Header**: Slim green gradient bar with Case ID and service type badge
+- **Inline Schedule Info**: Date/Time/Location displayed as horizontal pills instead of large boxes
+- **Compact Contact Section**: Small avatar with provider/customer name and Details button
+- **Clean Pricing**: Agreed amount and site visit fee in a subtle green container
+- **Streamlined Actions**: Compact Chat and Cancel buttons side by side
+- **Complete Visit**: Green CTA button for service providers to finish and generate invoice
+
+### Previous Updates (March 15, 2026)
 
 #### Service Request & Quotation System (NEW)
 - **Enhanced Create Service Request Modal**:
@@ -194,31 +204,33 @@ Users choose from 3 options with clear descriptions:
 ## Prioritized Backlog
 
 ### P0 (Critical) - Completed
-- [x] Authentication flow
+- [x] Authentication flow (3-role OTP login)
 - [x] Home page with city selection
-- [x] Create post functionality
-- [x] Profile page with tabs
+- [x] Create post functionality with unique IDs
+- [x] Profile page with 3-column layout (Stats | Content | Updates)
 - [x] File Upload Demo UI for documents
 - [x] Location Capture for Business Partners
+- [x] Service Request & Quotation flow (Enquiry -> Quote -> Schedule -> Complete)
+- [x] In-app Chat for scheduled services
+- [x] Cancel Visit & Complete Visit functionality
+- [x] ScheduledServiceCard UI redesign (May 2026)
 
 ### P1 (High Priority) - Next Phase
+- [ ] Document Verification System: Admin can approve/reject uploaded documents
 - [ ] Real OTP integration (SMS/Email)
-- [x] Image upload demo UI (completed as demo, real upload needs cloud storage)
-- [x] GPS Location capture for Business (completed)
 - [ ] Real cloud storage integration for file uploads
-- [ ] Post status updates workflow
 
 ### P2 (Medium Priority)
+- [ ] Ratings and Reviews: Customers rate associates after visit completion
+- [ ] Enhanced Admin Analytics: Visual charts (pie/bar) for dashboard
 - [ ] Search and filter posts
-- [ ] Ratings and reviews for associates
-- [ ] In-app messaging
 - [ ] Push notifications
 
 ### P3 (Future)
+- [ ] Profile Completion Indicator
 - [ ] Payment integration
-- [ ] Service booking system
-- [ ] Analytics dashboard
 - [ ] Mobile app (React Native)
+- [ ] Refactoring: Break down monolithic App.js (5000+ lines) and server.py (1300+ lines)
 
 ## Tech Stack
 - Frontend: React.js, Tailwind CSS, Lucide Icons
