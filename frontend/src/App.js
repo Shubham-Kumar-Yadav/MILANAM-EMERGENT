@@ -1828,6 +1828,7 @@ const ProfilePage = () => {
   const [availablePosts, setAvailablePosts] = useState([]);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [showCreatePost, setShowCreatePost] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
   const [profileStats, setProfileStats] = useState(null);
   const [updates, setUpdates] = useState([]);
@@ -2309,6 +2310,16 @@ const ProfilePage = () => {
               {/* For Customers - Show Their Own Posts */}
               {!isServiceProvider && activeTab === "sub-home" && (
                 <>
+                  {/* Create Enquiry Button */}
+                  <button
+                    onClick={() => setShowCreatePost(true)}
+                    className="w-full py-4 bg-blue-600 text-white rounded-xl font-medium flex items-center justify-center gap-2 hover:bg-blue-700 transition-colors mb-4"
+                    data-testid="create-enquiry-btn"
+                  >
+                    <Plus className="w-5 h-5" />
+                    Create New Enquiry
+                  </button>
+
                   {posts.length === 0 ? (
                     <div className="bg-white rounded-xl shadow-md p-8 text-center">
                       <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-3" />
@@ -2617,6 +2628,15 @@ const ProfilePage = () => {
             setActiveTab("followups");
           }}
         />
+      )}
+
+      {/* Create Enquiry Modal for Customers */}
+      {showCreatePost && (
+        <CreatePostModal onClose={() => {
+          setShowCreatePost(false);
+          // Refresh posts after creating
+          setActiveTab("sub-home");
+        }} />
       )}
     </div>
   );
