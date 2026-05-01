@@ -1348,7 +1348,7 @@ const HomePage = () => {
   }, [selectedCity]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="home-page">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="home-page">
       {/* Hero Section */}
       <div className="max-w-4xl mx-auto px-4 py-8 text-center">
         {/* Action Buttons */}
@@ -2018,7 +2018,7 @@ const ProfilePage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 pt-20 pb-24" data-testid="profile-page">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 pt-20 pb-8" data-testid="profile-page">
       {/* Profile Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white py-8 px-4">
         <div className="max-w-7xl mx-auto">
@@ -3385,7 +3385,7 @@ const RegisterAssociatePage = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24 flex items-center justify-center" data-testid="register-success">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8 flex items-center justify-center" data-testid="register-success">
         <div className="bg-white rounded-2xl shadow-xl p-8 text-center max-w-md mx-4">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-10 h-10 text-green-600" />
@@ -3404,7 +3404,7 @@ const RegisterAssociatePage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="register-associate-page">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="register-associate-page">
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <h1 className="text-2xl font-bold text-blue-900 mb-2 text-center">Register as Associate</h1>
@@ -3554,7 +3554,7 @@ const PartnerPage = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8 flex items-center justify-center">
         <div className="bg-white rounded-2xl shadow-xl p-8 text-center max-w-md mx-4">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-10 h-10 text-green-600" />
@@ -3573,7 +3573,7 @@ const PartnerPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="partner-page">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="partner-page">
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <h1 className="text-2xl font-bold text-blue-900 mb-2 text-center">Partner With Us</h1>
@@ -3709,7 +3709,7 @@ const ContactPage = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8 flex items-center justify-center">
         <div className="bg-white rounded-2xl shadow-xl p-8 text-center max-w-md mx-4">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-10 h-10 text-green-600" />
@@ -3728,7 +3728,7 @@ const ContactPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="contact-page">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="contact-page">
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <h1 className="text-2xl font-bold text-blue-900 mb-2 text-center">Contact Us</h1>
@@ -3838,7 +3838,7 @@ const HireAssociatePage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="hire-associate-page">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="hire-associate-page">
       {/* Hero */}
       <div className="bg-gradient-to-r from-blue-700 to-blue-900 text-white py-12 px-4">
         <div className="max-w-4xl mx-auto text-center">
@@ -3968,7 +3968,7 @@ const B2BServicesPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="b2b-services-page">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="b2b-services-page">
       {/* Hero Section */}
       <div className="bg-gradient-to-r from-blue-700 to-blue-900 text-white py-16 px-4">
         <div className="max-w-4xl mx-auto text-center">
@@ -4153,7 +4153,7 @@ const AdminDashboard = () => {
 
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24 flex items-center justify-center" data-testid="admin-login-page">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8 flex items-center justify-center" data-testid="admin-login-page">
         <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
           <div className="text-center mb-8">
             <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -4200,7 +4200,7 @@ const AdminDashboard = () => {
 
   if (!dashboardData) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8 flex items-center justify-center">
         <p className="text-gray-600">Loading dashboard data...</p>
       </div>
     );
@@ -4216,7 +4216,7 @@ const AdminDashboard = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-24" data-testid="admin-dashboard">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="admin-dashboard">
       {/* Header */}
       <div className="bg-gradient-to-r from-blue-700 to-blue-900 text-white py-6 px-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -4538,7 +4538,7 @@ function App() {
             <Route path="/b2b-services" element={<B2BServicesPage />} />
             <Route path="/admin" element={<AdminDashboard />} />
           </Routes>
-          <BottomNavBar />
+          {/* Bottom navbar removed for cleaner website design */}
         </BrowserRouter>
       </div>
     </AuthProvider>
