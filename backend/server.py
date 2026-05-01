@@ -405,10 +405,17 @@ async def delete_post(post_id: str):
 @api_router.get("/posts/available/{city}")
 async def get_available_posts(city: str):
     """Get all active posts in a city for associates to view and quote"""
-    posts = await db.posts.find(
-        {"city": city, "status": {"$in": ["active", "quoted"]}},
-        {"_id": 0}
-    ).sort("created_at", -1).to_list(100)
+    # If city is "all", return all available posts
+    if city.lower() == "all":
+        posts = await db.posts.find(
+            {"status": {"$in": ["active", "quoted"]}},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    else:
+        posts = await db.posts.find(
+            {"city": city, "status": {"$in": ["active", "quoted"]}},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
     
     for post in posts:
         if isinstance(post.get('created_at'), str):

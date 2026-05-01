@@ -1832,6 +1832,7 @@ const ProfilePage = () => {
   const [selectedPost, setSelectedPost] = useState(null);
   const [profileStats, setProfileStats] = useState(null);
   const [updates, setUpdates] = useState([]);
+  const [refreshKey, setRefreshKey] = useState(0);
   const navigate = useNavigate();
 
   const isServiceProvider = userType === "associate" || userType === "business";
@@ -1847,8 +1848,8 @@ const ProfilePage = () => {
         if (isServiceProvider) {
           // For associates/business: fetch based on tab
           if (activeTab === "sub-home") {
-            // Fetch available posts in their city to quote on
-            const res = await axios.get(`${API}/posts/available/${user.city}`);
+            // Fetch all available posts to quote on (not limited to city)
+            const res = await axios.get(`${API}/posts/available/all`);
             setAvailablePosts(res.data);
             setPosts([]);
           } else if (activeTab === "followups") {
@@ -1922,7 +1923,7 @@ const ProfilePage = () => {
     fetchPosts();
     fetchStats();
     fetchUpdates();
-  }, [user, activeTab, navigate, userType, isServiceProvider]);
+  }, [user, activeTab, navigate, userType, isServiceProvider, refreshKey]);
 
   // Demo updates generator
   const getDemoUpdates = (type) => {
@@ -2635,7 +2636,7 @@ const ProfilePage = () => {
         <CreatePostModal onClose={() => {
           setShowCreatePost(false);
           // Refresh posts after creating
-          setActiveTab("sub-home");
+          setRefreshKey(prev => prev + 1);
         }} />
       )}
     </div>
