@@ -1445,6 +1445,47 @@ async def voice_enquiry(
         logger.error(f"Voice enquiry error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Voice processing error: {str(e)}")
 
+# Text-based enquiry extraction (fallback when no mic)
+class TextEnquiryRequest(BaseModel):
+    text: str
+    session_id: str
+
+@api_router.post("/ai-enquiry-text")
+async def ai_enquiry_text(data: TextEnquiryRequest):
+    try:
+        api_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not api_key:
+            raise HTTPException(status_code=500, detail="AI service not configured")
+        
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        extraction_prompt = VOICE_EXTRACTION_PROMPT.format(
+            today_date=today,
+            transcription=data.text
+        )
+        
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"text-{data.session_id}",
+            system_message="You are a JSON extraction assistant. Only respond with valid JSON."
+        ).with_model("gemini", "gemini-3-flash-preview")
+        
+        user_message = UserMessage(text=extraction_prompt)
+        response = await chat.send_message(user_message)
+        
+        extracted_data = {}
+        try:
+            json_match = re.search(r'\{[^{}]*\}', response, re.DOTALL)
+            if json_match:
+                extracted_data = json.loads(json_match.group())
+        except Exception as parse_err:
+            logger.error(f"JSON parse error: {parse_err}")
+        
+        return {"extracted_data": extracted_data}
+        
+    except Exception as e:
+        logger.error(f"Text enquiry error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Text processing error: {str(e)}")
+
 # Include the router
 app.include_router(api_router)
 

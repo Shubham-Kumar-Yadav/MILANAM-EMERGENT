@@ -664,6 +664,12 @@ const CreatePostModal = ({ onClose }) => {
   // Start voice recording
   const startRecording = async () => {
     try {
+      // Check if mediaDevices is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setVoiceStatus("no-mic");
+        return;
+      }
+      
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'audio/webm' });
       audioChunksRef.current = [];
@@ -686,8 +692,11 @@ const CreatePostModal = ({ onClose }) => {
       setTranscription("");
     } catch (err) {
       console.error("Microphone access error:", err);
-      alert("Could not access microphone. Please allow microphone permission.");
-      setVoiceStatus("error");
+      if (err.name === 'NotFoundError' || err.name === 'NotAllowedError') {
+        setVoiceStatus("no-mic");
+      } else {
+        setVoiceStatus("error");
+      }
     }
   };
 
@@ -823,48 +832,110 @@ const CreatePostModal = ({ onClose }) => {
             </div>
             
             <div className="p-4 flex flex-col items-center">
-              {/* Mic Button */}
-              <button
-                type="button"
-                onClick={isRecording ? stopRecording : startRecording}
-                disabled={isProcessing}
-                className={`w-20 h-20 rounded-full flex items-center justify-center transition-all shadow-lg ${
-                  isRecording 
-                    ? "bg-red-500 hover:bg-red-600 animate-pulse" 
-                    : isProcessing
-                    ? "bg-purple-400 cursor-not-allowed"
-                    : "bg-gradient-to-br from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700"
-                }`}
-                data-testid="voice-record-button"
-              >
-                {isProcessing ? (
-                  <div className="w-8 h-8 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
-                ) : isRecording ? (
-                  <div className="w-6 h-6 bg-white rounded-sm"></div>
-                ) : (
-                  <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z"/>
-                  </svg>
-                )}
-              </button>
-              
-              {/* Status Text */}
-              <p className={`mt-3 text-sm font-medium ${
-                voiceStatus === "recording" ? "text-red-600" :
-                voiceStatus === "processing" ? "text-purple-600" :
-                voiceStatus === "done" ? "text-green-600" :
-                voiceStatus === "error" ? "text-red-500" :
-                "text-gray-500"
-              }`}>
-                {voiceStatus === "idle" && "Tap mic & speak your requirement"}
-                {voiceStatus === "recording" && "🎤 Listening... Tap to stop"}
-                {voiceStatus === "processing" && "Processing your voice..."}
-                {voiceStatus === "done" && "✓ Form filled! Review below"}
-                {voiceStatus === "error" && "Error - Please try again"}
-              </p>
+              {/* Show text input if no mic available */}
+              {voiceStatus === "no-mic" ? (
+                <div className="w-full space-y-3">
+                  <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <p className="text-xs text-yellow-700">Microphone not available. Type your requirement instead:</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={transcription}
+                      onChange={(e) => setTranscription(e.target.value)}
+                      placeholder="E.g., I need a plumber tomorrow morning for tap leak in Koramangala"
+                      className="flex-1 px-3 py-2 text-sm border border-purple-200 rounded-lg focus:outline-none focus:border-purple-400"
+                      data-testid="text-input-fallback"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!transcription.trim()) return;
+                        setIsProcessing(true);
+                        setVoiceStatus("processing");
+                        try {
+                          // Use the chat endpoint as fallback for text
+                          const today = new Date().toISOString().split('T')[0];
+                          const res = await axios.post(`${API}/ai-enquiry-text`, {
+                            text: transcription,
+                            session_id: sessionId
+                          });
+                          if (res.data.extracted_data) {
+                            const extracted = res.data.extracted_data;
+                            setFormData(prev => ({
+                              ...prev,
+                              service_type: extracted.service_type || prev.service_type,
+                              title: extracted.title || prev.title,
+                              description: extracted.description || prev.description,
+                              location: extracted.location || prev.location,
+                              city: extracted.city || prev.city,
+                              preferred_date: extracted.preferred_date || prev.preferred_date,
+                              preferred_time: extracted.preferred_time || prev.preferred_time,
+                              urgency: extracted.urgency || prev.urgency,
+                              contact_name: extracted.contact_name || prev.contact_name,
+                              contact_phone: extracted.contact_phone || prev.contact_phone,
+                            }));
+                          }
+                          setVoiceStatus("done");
+                        } catch (err) {
+                          console.error("Text processing error:", err);
+                          setVoiceStatus("no-mic");
+                        }
+                        setIsProcessing(false);
+                      }}
+                      disabled={isProcessing || !transcription.trim()}
+                      className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
+                    >
+                      {isProcessing ? "..." : <Send className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Mic Button */}
+                  <button
+                    type="button"
+                    onClick={isRecording ? stopRecording : startRecording}
+                    disabled={isProcessing}
+                    className={`w-20 h-20 rounded-full flex items-center justify-center transition-all shadow-lg ${
+                      isRecording 
+                        ? "bg-red-500 hover:bg-red-600 animate-pulse" 
+                        : isProcessing
+                        ? "bg-purple-400 cursor-not-allowed"
+                        : "bg-gradient-to-br from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700"
+                    }`}
+                    data-testid="voice-record-button"
+                  >
+                    {isProcessing ? (
+                      <div className="w-8 h-8 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
+                    ) : isRecording ? (
+                      <div className="w-6 h-6 bg-white rounded-sm"></div>
+                    ) : (
+                      <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z"/>
+                      </svg>
+                    )}
+                  </button>
+                  
+                  {/* Status Text */}
+                  <p className={`mt-3 text-sm font-medium ${
+                    voiceStatus === "recording" ? "text-red-600" :
+                    voiceStatus === "processing" ? "text-purple-600" :
+                    voiceStatus === "done" ? "text-green-600" :
+                    voiceStatus === "error" ? "text-red-500" :
+                    "text-gray-500"
+                  }`}>
+                    {voiceStatus === "idle" && "Tap mic & speak your requirement"}
+                    {voiceStatus === "recording" && "🎤 Listening... Tap to stop"}
+                    {voiceStatus === "processing" && "Processing your voice..."}
+                    {voiceStatus === "done" && "✓ Form filled! Review below"}
+                    {voiceStatus === "error" && "Error - Please try again"}
+                  </p>
+                </>
+              )}
               
               {/* Transcription Display */}
-              {transcription && (
+              {transcription && voiceStatus === "done" && (
                 <div className="mt-3 w-full p-3 bg-white rounded-lg border border-purple-200">
                   <p className="text-xs text-gray-500 mb-1">You said:</p>
                   <p className="text-sm text-gray-800 italic">"{transcription}"</p>
