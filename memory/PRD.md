@@ -32,7 +32,16 @@ Build Milanam service marketplace with:
 
 ### Latest Updates (May 10, 2026)
 
-#### AI Enquiry Assistant (May 10, 2026)
+#### Real-Time OTP Authentication (May 10, 2026)
+- **Dynamic OTP Generation**: Each OTP is uniquely generated (6 digits)
+- **OTP Expiry**: 10 minutes validity
+- **Attempt Limiting**: Max 3 failed attempts before OTP invalidation
+- **Email OTP Ready**: Resend integration for email OTP (configure RESEND_API_KEY)
+- **Demo Mode**: Shows OTP on screen when email not configured
+- **Real User Registration**: New users are stored in MongoDB
+- **No Seed Data**: Removed auto-seeding of dummy accounts
+
+#### AI Voice Enquiry Assistant (May 10, 2026)
 - **AI-powered form filling**: Users can now use an AI assistant to quickly create service enquiries
 - **Natural language input**: Just describe your need in plain English (e.g., "I need a plumber urgently to fix my bathroom tap leak at Koramangala tomorrow morning")
 - **Auto-fill**: AI extracts and automatically fills: Service Type, Title, Description, Location, Date, Time, Urgency

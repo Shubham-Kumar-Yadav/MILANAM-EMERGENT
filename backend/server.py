@@ -231,20 +231,114 @@ class ContactForm(BaseModel):
     phone: Optional[str] = None
     message: str
 
-# ============== Auth Routes ==============
+# ============== Auth Routes with Real Email OTP ==============
+import resend
+import asyncio
+import random
+
+# Initialize Resend
+resend.api_key = os.environ.get('RESEND_API_KEY', '')
+
+# In-memory OTP storage (use Redis in production)
+otp_storage = {}
+
+def generate_otp():
+    """Generate a 6-digit OTP"""
+    return str(random.randint(100000, 999999))
+
+async def send_otp_email(email: str, otp: str):
+    """Send OTP via Resend email"""
+    if not resend.api_key:
+        logger.warning("RESEND_API_KEY not configured - OTP not sent via email")
+        return False
+    
+    try:
+        params = {
+            "from": os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev'),
+            "to": [email],
+            "subject": "Your Milanam Verification Code",
+            "html": f"""
+            <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px;">
+                <h2 style="color: #1e3a8a; text-align: center;">MILANAM</h2>
+                <p style="color: #374151; font-size: 16px;">Your verification code is:</p>
+                <div style="background: #f3f4f6; padding: 20px; text-align: center; border-radius: 10px; margin: 20px 0;">
+                    <h1 style="color: #1e3a8a; font-size: 36px; letter-spacing: 8px; margin: 0;">{otp}</h1>
+                </div>
+                <p style="color: #6b7280; font-size: 14px;">This code expires in 10 minutes. Do not share it with anyone.</p>
+                <p style="color: #9ca3af; font-size: 12px; margin-top: 30px; text-align: center;">
+                    If you didn't request this code, please ignore this email.
+                </p>
+            </div>
+            """
+        }
+        await asyncio.to_thread(resend.Emails.send, params)
+        logger.info(f"OTP email sent to: {email}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send OTP email: {str(e)}")
+        return False
 
 @api_router.post("/auth/send-otp")
 async def send_otp(request: LoginRequest):
-    """Send OTP to phone or email (simulated - always returns success)"""
-    # In production, integrate with SMS/Email service
-    logger.info(f"OTP sent to: {request.phone_or_email}")
-    return {"success": True, "message": "OTP sent successfully"}
+    """Send OTP to email for verification"""
+    identifier = request.phone_or_email
+    
+    # Generate OTP
+    otp = generate_otp()
+    
+    # Store OTP with expiry (10 minutes)
+    otp_storage[identifier] = {
+        "otp": otp,
+        "created_at": datetime.now(timezone.utc),
+        "attempts": 0
+    }
+    
+    # Check if it's an email
+    is_email = "@" in identifier
+    
+    if is_email:
+        # Send OTP via email
+        email_sent = await send_otp_email(identifier, otp)
+        if email_sent:
+            return {"success": True, "message": "OTP sent to your email", "method": "email"}
+        else:
+            # Fallback: Return OTP in response for demo (remove in production)
+            logger.info(f"Demo OTP for {identifier}: {otp}")
+            return {"success": True, "message": "OTP generated (check logs)", "method": "demo", "demo_otp": otp}
+    else:
+        # For phone numbers without SMS integration, return OTP for demo
+        logger.info(f"Demo OTP for {identifier}: {otp}")
+        return {"success": True, "message": "OTP generated (SMS not configured)", "method": "demo", "demo_otp": otp}
 
 @api_router.post("/auth/verify-otp")
 async def verify_otp(request: OTPVerifyRequest):
-    """Verify OTP and return user data (test OTP: 123456)"""
-    if request.otp != "123456":
+    """Verify OTP and return user data"""
+    identifier = request.phone_or_email
+    
+    # Check OTP in storage
+    stored = otp_storage.get(identifier)
+    
+    if not stored:
+        raise HTTPException(status_code=400, detail="OTP expired or not found. Please request a new one.")
+    
+    # Check attempts
+    if stored["attempts"] >= 3:
+        del otp_storage[identifier]
+        raise HTTPException(status_code=400, detail="Too many failed attempts. Please request a new OTP.")
+    
+    # Check expiry (10 minutes)
+    time_diff = (datetime.now(timezone.utc) - stored["created_at"]).total_seconds()
+    if time_diff > 600:  # 10 minutes
+        del otp_storage[identifier]
+        raise HTTPException(status_code=400, detail="OTP expired. Please request a new one.")
+    
+    # Verify OTP
+    if request.otp != stored["otp"]:
+        stored["attempts"] += 1
         raise HTTPException(status_code=400, detail="Invalid OTP")
+    
+    # OTP verified - remove from storage
+    del otp_storage[identifier]
     
     # Check for user based on the expected user_type
     user_type = request.user_type
@@ -1214,132 +1308,6 @@ INDIAN_CITIES = [
 async def get_cities():
     """Get list of available cities"""
     return {"cities": INDIAN_CITIES}
-
-# ============== Seed Demo Data ==============
-
-@api_router.post("/seed-demo-data")
-async def seed_demo_data():
-    """Seed demo accounts for testing - Clear old data and add new accounts"""
-    
-    # Clear all existing data first
-    await db.users.delete_many({})
-    await db.associates.delete_many({})
-    await db.businesses.delete_many({})
-    await db.posts.delete_many({})
-    
-    # Demo Users (Hire an Associate) - 1111111111 (testU1), 2222222222 (testU2)
-    customers = [
-        {
-            "id": str(uuid.uuid4()),
-            "name": "testU1",
-            "phone": "1111111111",
-            "email": "testu1@milanam.com",
-            "city": "Bangalore",
-            "full_address": "Koramangala, Bangalore",
-            "user_type": "customer",
-            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=testU1",
-            "created_at": datetime.now(timezone.utc).isoformat()
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "name": "testU2",
-            "phone": "2222222222",
-            "email": "testu2@milanam.com",
-            "city": "Bangalore",
-            "full_address": "Indiranagar, Bangalore",
-            "user_type": "customer",
-            "photo_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=testU2",
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
-    # Demo Associates (I am an Associate) - 3333333333 (testA3), 4444444444 (testA4)
-    associates = [
-        {
-            "id": str(uuid.uuid4()),
-            "name": "testA3",
-            "phone": "3333333333",
-            "email": "testa3@milanam.com",
-            "city": "Bangalore",
-            "full_address": "HSR Layout, Bangalore",
-            "services": ["Plumbing", "Painting", "Carpentry"],
-            "experience": "5 years",
-            "service_range_km": 15,
-            "about": "Experienced professional providing quality home services",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "name": "testA4",
-            "phone": "4444444444",
-            "email": "testa4@milanam.com",
-            "city": "Bangalore",
-            "full_address": "Whitefield, Bangalore",
-            "services": ["Electrical", "AC Repair", "Appliance Repair"],
-            "experience": "8 years",
-            "service_range_km": 20,
-            "about": "Certified electrician and AC technician with 8 years experience",
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
-    # Demo Business Partners - 5555555555 (testB5), 6666666666 (testB6)
-    business_partners = [
-        {
-            "id": str(uuid.uuid4()),
-            "business_name": "testB5 Services",
-            "owner_name": "testB5",
-            "phone": "5555555555",
-            "email": "testb5@milanam.com",
-            "city": "Bangalore",
-            "full_address": "Electronic City, Bangalore",
-            "category": "Construction & Renovation",
-            "description": "Full-service construction and renovation company",
-            "service_range_km": 25,
-            "year_of_establishment": 2018,
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "business_name": "testB6 Solutions",
-            "owner_name": "testB6",
-            "phone": "6666666666",
-            "email": "testb6@milanam.com",
-            "city": "Bangalore",
-            "full_address": "Marathahalli, Bangalore",
-            "category": "Electrical & Plumbing",
-            "description": "Professional electrical and plumbing services for homes and offices",
-            "service_range_km": 30,
-            "year_of_establishment": 2015,
-            "verified": True,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-    ]
-    
-    # Insert all data
-    for cust in customers:
-        await db.users.insert_one(cust)
-    
-    for assoc in associates:
-        await db.associates.insert_one(assoc)
-    
-    for bp in business_partners:
-        await db.businesses.insert_one(bp)
-    
-    return {
-        "success": True,
-        "message": "Demo data reset successfully",
-        "accounts": {
-            "users_hire_associate": ["1111111111 (testU1)", "2222222222 (testU2)"],
-            "associates": ["3333333333 (testA3)", "4444444444 (testA4)"],
-            "business_partners": ["5555555555 (testB5)", "6666666666 (testB6)"]
-        },
-        "otp": "123456",
-        "city": "Bangalore"
-    }
 
 # Root endpoint
 @api_router.get("/")

@@ -1207,6 +1207,8 @@ const LoginPage = () => {
   const [existingUserData, setExistingUserData] = useState(null);
   const [newUserName, setNewUserName] = useState("");
 
+  const [demoOtp, setDemoOtp] = useState("");
+  
   const handleSendOTP = async (e) => {
     e.preventDefault();
     if (!phoneOrEmail) {
@@ -1216,6 +1218,7 @@ const LoginPage = () => {
     
     setLoading(true);
     setError("");
+    setDemoOtp("");
     try {
       // Check if user exists first
       const userCheck = await axios.get(`${API}/auth/user-by-phone/${phoneOrEmail}`);
@@ -1225,7 +1228,13 @@ const LoginPage = () => {
         setExistingUserData(null);
       }
       
-      await axios.post(`${API}/auth/send-otp`, { phone_or_email: phoneOrEmail });
+      const otpRes = await axios.post(`${API}/auth/send-otp`, { phone_or_email: phoneOrEmail });
+      
+      // If demo mode, show OTP
+      if (otpRes.data.demo_otp) {
+        setDemoOtp(otpRes.data.demo_otp);
+      }
+      
       setStep("otp");
     } catch (err) {
       setError("Failed to send OTP");
@@ -1311,7 +1320,7 @@ const LoginPage = () => {
       }
     } catch (err) {
       console.error("Error:", err);
-      setError("Invalid OTP. Use 123456 for testing.");
+      setError(err.response?.data?.detail || "Invalid OTP. Please try again.");
     }
     setLoading(false);
   }; 
@@ -1497,7 +1506,13 @@ const LoginPage = () => {
                 maxLength={6}
                 data-testid="otp-input"
               />
-              <p className="text-xs text-gray-500 mt-2 text-center">Test OTP: 123456</p>
+              {demoOtp ? (
+                <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded-lg">
+                  <p className="text-xs text-green-700 text-center">Your OTP: <span className="font-bold text-lg">{demoOtp}</span></p>
+                </div>
+              ) : (
+                <p className="text-xs text-gray-500 mt-2 text-center">OTP sent to your email/phone</p>
+              )}
             </div>
             <button
               type="submit"
