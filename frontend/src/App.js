@@ -646,13 +646,14 @@ const CreatePostModal = ({ onClose }) => {
   const [loading, setLoading] = useState(false);
   const [capturingLocation, setCapturingLocation] = useState(false);
   
-  // AI Assistant states
-  const [showAIChat, setShowAIChat] = useState(false);
-  const [aiMessages, setAiMessages] = useState([]);
-  const [aiInput, setAiInput] = useState("");
-  const [aiLoading, setAiLoading] = useState(false);
-  const [sessionId] = useState(() => `enquiry-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
-  const chatEndRef = useRef(null);
+  // Voice AI states
+  const [isRecording, setIsRecording] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [transcription, setTranscription] = useState("");
+  const [voiceStatus, setVoiceStatus] = useState("idle"); // idle, recording, processing, done, error
+  const [sessionId] = useState(() => `voice-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
 
   const serviceTypes = [
     "Plumbing", "Electrical", "Carpentry", "Painting", "AC Repair", 
@@ -660,32 +661,62 @@ const CreatePostModal = ({ onClose }) => {
     "Roofing", "Flooring", "Interior Design", "Other"
   ];
 
-  // Scroll to bottom of chat
-  useEffect(() => {
-    if (chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+  // Start voice recording
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      audioChunksRef.current = [];
+      
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+      
+      mediaRecorderRef.current.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        stream.getTracks().forEach(track => track.stop());
+        await processVoice(audioBlob);
+      };
+      
+      mediaRecorderRef.current.start();
+      setIsRecording(true);
+      setVoiceStatus("recording");
+      setTranscription("");
+    } catch (err) {
+      console.error("Microphone access error:", err);
+      alert("Could not access microphone. Please allow microphone permission.");
+      setVoiceStatus("error");
     }
-  }, [aiMessages]);
+  };
 
-  // Send message to AI
-  const sendAIMessage = async () => {
-    if (!aiInput.trim() || aiLoading) return;
-    
-    const userMsg = aiInput.trim();
-    setAiInput("");
-    setAiMessages(prev => [...prev, { role: "user", content: userMsg }]);
-    setAiLoading(true);
+  // Stop recording
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      setVoiceStatus("processing");
+    }
+  };
+
+  // Process voice with AI
+  const processVoice = async (audioBlob) => {
+    setIsProcessing(true);
+    setVoiceStatus("processing");
     
     try {
-      const res = await axios.post(`${API}/ai-enquiry-chat`, {
-        message: userMsg,
-        session_id: sessionId,
-        current_form_data: formData
+      const formDataUpload = new FormData();
+      formDataUpload.append('audio', audioBlob, 'recording.webm');
+      formDataUpload.append('session_id', sessionId);
+      
+      const res = await axios.post(`${API}/voice-enquiry`, formDataUpload, {
+        headers: { 'Content-Type': 'multipart/form-data' }
       });
       
-      setAiMessages(prev => [...prev, { role: "assistant", content: res.data.response }]);
+      setTranscription(res.data.transcription);
       
-      // Auto-fill extracted data
+      // Auto-fill form with extracted data
       if (res.data.extracted_data) {
         const extracted = res.data.extracted_data;
         setFormData(prev => ({
@@ -694,29 +725,23 @@ const CreatePostModal = ({ onClose }) => {
           title: extracted.title || prev.title,
           description: extracted.description || prev.description,
           location: extracted.location || prev.location,
+          city: extracted.city || prev.city,
           preferred_date: extracted.preferred_date || prev.preferred_date,
           preferred_time: extracted.preferred_time || prev.preferred_time,
           urgency: extracted.urgency || prev.urgency,
           contact_name: extracted.contact_name || prev.contact_name,
           contact_phone: extracted.contact_phone || prev.contact_phone,
         }));
+        setVoiceStatus("done");
+      } else {
+        setVoiceStatus("done");
       }
     } catch (err) {
-      console.error("AI chat error:", err);
-      setAiMessages(prev => [...prev, { role: "assistant", content: "Sorry, I encountered an error. Please try again or fill the form manually." }]);
+      console.error("Voice processing error:", err);
+      setVoiceStatus("error");
+      alert("Failed to process voice. Please try again or fill manually.");
     }
-    setAiLoading(false);
-  };
-
-  // Start AI conversation
-  const startAIChat = () => {
-    setShowAIChat(true);
-    if (aiMessages.length === 0) {
-      setAiMessages([{ 
-        role: "assistant", 
-        content: "Hi! I'm your AI assistant. Tell me what service you need and I'll help fill out the form quickly. For example, you can say: \"I need a plumber to fix my leaking kitchen tap tomorrow morning. It's urgent.\""
-      }]);
-    }
+    setIsProcessing(false);
   };
 
   const handleCaptureLocation = () => {
@@ -786,80 +811,68 @@ const CreatePostModal = ({ onClose }) => {
           </button>
         </div>
         
-        {/* AI Assistant Toggle */}
+        {/* Voice AI Agent */}
         <div className="px-6 pt-4">
-          <button
-            type="button"
-            onClick={() => showAIChat ? setShowAIChat(false) : startAIChat()}
-            className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-medium transition-all ${
-              showAIChat 
-                ? "bg-purple-600 text-white" 
-                : "bg-gradient-to-r from-purple-500 to-indigo-500 text-white hover:from-purple-600 hover:to-indigo-600 shadow-lg"
-            }`}
-            data-testid="ai-assistant-toggle"
-          >
-            <MessageCircle className="w-5 h-5" />
-            {showAIChat ? "Hide AI Assistant" : "Use AI Assistant (Quick Fill)"}
-          </button>
-        </div>
-
-        {/* AI Chat Panel */}
-        {showAIChat && (
-          <div className="mx-6 mt-3 border-2 border-purple-200 rounded-xl overflow-hidden bg-white">
-            <div className="bg-purple-50 px-4 py-2 border-b border-purple-200">
-              <p className="text-xs text-purple-700 font-medium">AI Assistant - Just describe what you need!</p>
+          <div className="border-2 border-purple-200 rounded-xl overflow-hidden bg-gradient-to-br from-purple-50 to-indigo-50">
+            <div className="px-4 py-3 border-b border-purple-200 bg-white/50">
+              <p className="text-sm font-semibold text-purple-800 flex items-center gap-2">
+                <MessageCircle className="w-4 h-4" />
+                AI Voice Assistant
+              </p>
+              <p className="text-xs text-purple-600 mt-0.5">Speak in any language - I'll fill the form for you!</p>
             </div>
             
-            {/* Chat Messages */}
-            <div className="h-48 overflow-y-auto p-3 space-y-2">
-              {aiMessages.map((msg, idx) => (
-                <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
-                    msg.role === "user" 
-                      ? "bg-purple-600 text-white" 
-                      : "bg-gray-100 text-gray-800"
-                  }`}>
-                    {msg.content}
-                  </div>
-                </div>
-              ))}
-              {aiLoading && (
-                <div className="flex justify-start">
-                  <div className="bg-gray-100 rounded-lg px-3 py-2">
-                    <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: "0.1s"}}></div>
-                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: "0.2s"}}></div>
-                    </div>
-                  </div>
-                </div>
-              )}
-              <div ref={chatEndRef} />
-            </div>
-            
-            {/* Chat Input */}
-            <div className="p-2 border-t border-purple-200 flex gap-2">
-              <input
-                type="text"
-                value={aiInput}
-                onChange={(e) => setAiInput(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && sendAIMessage()}
-                placeholder="Describe your service need..."
-                className="flex-1 px-3 py-2 text-sm border border-purple-200 rounded-lg focus:outline-none focus:border-purple-400"
-                data-testid="ai-chat-input"
-              />
+            <div className="p-4 flex flex-col items-center">
+              {/* Mic Button */}
               <button
                 type="button"
-                onClick={sendAIMessage}
-                disabled={aiLoading || !aiInput.trim()}
-                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
-                data-testid="ai-send-button"
+                onClick={isRecording ? stopRecording : startRecording}
+                disabled={isProcessing}
+                className={`w-20 h-20 rounded-full flex items-center justify-center transition-all shadow-lg ${
+                  isRecording 
+                    ? "bg-red-500 hover:bg-red-600 animate-pulse" 
+                    : isProcessing
+                    ? "bg-purple-400 cursor-not-allowed"
+                    : "bg-gradient-to-br from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700"
+                }`}
+                data-testid="voice-record-button"
               >
-                <Send className="w-4 h-4" />
+                {isProcessing ? (
+                  <div className="w-8 h-8 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : isRecording ? (
+                  <div className="w-6 h-6 bg-white rounded-sm"></div>
+                ) : (
+                  <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z"/>
+                  </svg>
+                )}
               </button>
+              
+              {/* Status Text */}
+              <p className={`mt-3 text-sm font-medium ${
+                voiceStatus === "recording" ? "text-red-600" :
+                voiceStatus === "processing" ? "text-purple-600" :
+                voiceStatus === "done" ? "text-green-600" :
+                voiceStatus === "error" ? "text-red-500" :
+                "text-gray-500"
+              }`}>
+                {voiceStatus === "idle" && "Tap mic & speak your requirement"}
+                {voiceStatus === "recording" && "🎤 Listening... Tap to stop"}
+                {voiceStatus === "processing" && "Processing your voice..."}
+                {voiceStatus === "done" && "✓ Form filled! Review below"}
+                {voiceStatus === "error" && "Error - Please try again"}
+              </p>
+              
+              {/* Transcription Display */}
+              {transcription && (
+                <div className="mt-3 w-full p-3 bg-white rounded-lg border border-purple-200">
+                  <p className="text-xs text-gray-500 mb-1">You said:</p>
+                  <p className="text-sm text-gray-800 italic">"{transcription}"</p>
+                </div>
+              )}
             </div>
           </div>
-        )}
+        </div>
         
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Service Type */}

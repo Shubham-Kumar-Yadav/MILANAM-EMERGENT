@@ -1346,87 +1346,104 @@ async def seed_demo_data():
 async def root():
     return {"message": "Milanam API is running"}
 
-# ============== AI Enquiry Assistant ==============
+# ============== AI Voice Enquiry Assistant ==============
 from emergentintegrations.llm.chat import LlmChat, UserMessage
+from emergentintegrations.llm.openai import OpenAISpeechToText
+from fastapi import File, UploadFile, Form
+import tempfile
+import re
+import json
 
-class AIEnquiryMessage(BaseModel):
-    message: str
-    session_id: str
-    current_form_data: Optional[dict] = None
+VOICE_EXTRACTION_PROMPT = """You are an AI assistant that extracts service enquiry details from transcribed voice input.
 
-ENQUIRY_SYSTEM_PROMPT = """You are a friendly AI assistant for Milanam, helping users create service enquiries quickly through conversation.
+The user spoke in their native language and it has been transcribed. Extract the following information and respond ONLY with a JSON object (no other text):
 
-Your job is to collect the following information through natural conversation:
-1. Service Type (Plumbing, Electrical, Carpentry, Painting, Deep Cleaning, AC Repair, Appliance Repair, Construction, Other)
-2. Title (brief description of the work needed)
-3. Description (detailed explanation of the issue/work)
-4. Location/Address (where the service is needed)
-5. Preferred Date (when they want the service)
-6. Preferred Time (morning 8-12, afternoon 12-4, evening 4-8, or flexible)
-7. Urgency (urgent, normal, or flexible)
-8. Contact Name
-9. Contact Phone
+Required fields to extract:
+- service_type: One of [Plumbing, Electrical, Carpentry, Painting, Deep Cleaning, AC Repair, Appliance Repair, Construction, Pest Control, Masonry, Roofing, Flooring, Interior Design, Other]
+- title: Brief title for the service request (create one based on the description)
+- description: What work is needed
+- location: Address/area where service is needed
+- city: City name if mentioned
+- preferred_date: Date in YYYY-MM-DD format (if "tomorrow" calculate from today, if "day after tomorrow" calculate accordingly)
+- preferred_time: One of [morning, afternoon, evening, flexible]
+- urgency: One of [urgent, normal, flexible]
+- contact_name: Name if mentioned
+- contact_phone: Phone number if mentioned
 
-Guidelines:
-- Be conversational and friendly
-- Ask one or two questions at a time, not all at once
-- If user provides multiple details in one message, acknowledge all of them
-- When you have enough information for a field, extract it
-- After each response, output a JSON block with extracted data in this exact format:
+Today's date is {today_date}.
 
-```json
-{"extracted": {"service_type": "value or null", "title": "value or null", "description": "value or null", "location": "value or null", "preferred_date": "YYYY-MM-DD or null", "preferred_time": "morning/afternoon/evening/flexible or null", "urgency": "urgent/normal/flexible or null", "contact_name": "value or null", "contact_phone": "value or null"}}
-```
+Respond ONLY with valid JSON in this exact format:
+{{"service_type": "value or null", "title": "value or null", "description": "value or null", "location": "value or null", "city": "value or null", "preferred_date": "YYYY-MM-DD or null", "preferred_time": "value or null", "urgency": "value or null", "contact_name": "value or null", "contact_phone": "value or null"}}
 
-Only include fields that have been mentioned. Use null for fields not yet provided.
-When all required fields (service_type, title, description, location) are collected, say "Great! I've collected all the details. Click 'Fill Form' to populate the fields!"
+Transcribed voice input: {transcription}
 """
 
-@api_router.post("/ai-enquiry-chat")
-async def ai_enquiry_chat(data: AIEnquiryMessage):
+@api_router.post("/voice-enquiry")
+async def voice_enquiry(
+    audio: UploadFile = File(...),
+    session_id: str = Form(...)
+):
     try:
         api_key = os.environ.get('EMERGENT_LLM_KEY')
         if not api_key:
             raise HTTPException(status_code=500, detail="AI service not configured")
         
+        # Save uploaded audio to temp file
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as temp_file:
+            content = await audio.read()
+            temp_file.write(content)
+            temp_path = temp_file.name
+        
+        # Transcribe audio using Whisper
+        stt = OpenAISpeechToText(api_key=api_key)
+        with open(temp_path, "rb") as audio_file:
+            transcription_response = await stt.transcribe(
+                file=audio_file,
+                model="whisper-1",
+                response_format="json"
+            )
+        
+        # Clean up temp file
+        import os as os_module
+        os_module.unlink(temp_path)
+        
+        transcription = transcription_response.text
+        logger.info(f"Transcription: {transcription}")
+        
+        # Extract data using Gemini
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        extraction_prompt = VOICE_EXTRACTION_PROMPT.format(
+            today_date=today,
+            transcription=transcription
+        )
+        
         chat = LlmChat(
             api_key=api_key,
-            session_id=data.session_id,
-            system_message=ENQUIRY_SYSTEM_PROMPT
+            session_id=f"extract-{session_id}",
+            system_message="You are a JSON extraction assistant. Only respond with valid JSON."
         ).with_model("gemini", "gemini-3-flash-preview")
         
-        # Include current form state in the message for context
-        context_msg = data.message
-        if data.current_form_data:
-            filled = {k: v for k, v in data.current_form_data.items() if v}
-            if filled:
-                context_msg += f"\n\n[Current form has: {filled}]"
-        
-        user_message = UserMessage(text=context_msg)
+        user_message = UserMessage(text=extraction_prompt)
         response = await chat.send_message(user_message)
         
-        # Extract JSON data from response
+        # Parse JSON response
         extracted_data = {}
-        import re
-        json_match = re.search(r'```json\s*(\{.*?\})\s*```', response, re.DOTALL)
-        if json_match:
-            try:
-                import json
-                parsed = json.loads(json_match.group(1))
-                extracted_data = parsed.get('extracted', {})
-            except:
-                pass
-        
-        # Clean the response text (remove JSON block for display)
-        clean_response = re.sub(r'```json\s*\{.*?\}\s*```', '', response, flags=re.DOTALL).strip()
+        try:
+            # Try to find JSON in response
+            json_match = re.search(r'\{[^{}]*\}', response, re.DOTALL)
+            if json_match:
+                extracted_data = json.loads(json_match.group())
+        except Exception as parse_err:
+            logger.error(f"JSON parse error: {parse_err}, response: {response}")
         
         return {
-            "response": clean_response,
+            "transcription": transcription,
             "extracted_data": extracted_data
         }
+        
     except Exception as e:
-        logger.error(f"AI chat error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"AI service error: {str(e)}")
+        logger.error(f"Voice enquiry error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Voice processing error: {str(e)}")
 
 # Include the router
 app.include_router(api_router)
