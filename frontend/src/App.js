@@ -402,8 +402,8 @@ const TopNavBar = ({ showBack = false, title = "" }) => {
   const userTypeLabels = {
     business: { label: "Business", color: "bg-purple-500" },
     associate: { label: "Associate", color: "bg-green-500" },
-    customer: { label: "Customer", color: "bg-blue-500" },
-    user: { label: "Customer", color: "bg-blue-500" }
+    customer: { label: "User", color: "bg-blue-500" },
+    user: { label: "User", color: "bg-blue-500" }
   };
   const typeInfo = userTypeLabels[userType] || userTypeLabels.customer;
 
@@ -950,7 +950,7 @@ const LoginPage = () => {
     {
       id: "customer",
       title: "Hire an Associate",
-      subtitle: "(Customer)",
+      subtitle: "(User)",
       description: "Looking to hire skilled professionals for your work",
       icon: User,
       color: "blue"
@@ -1623,7 +1623,7 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
     name: post.contact_name,
     phone: post.contact_phone,
     location: post.location || post.city,
-    label: "Customer Details"
+    label: "User Details"
   } : {
     name: acceptedQuote?.associate_name,
     phone: acceptedQuote?.associate_phone,
@@ -1682,7 +1682,7 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
             </div>
             <div>
               <p className="font-medium text-sm text-gray-900 leading-tight">{contactInfo.name}</p>
-              <p className="text-[10px] text-gray-500">{isServiceProvider ? "Customer" : contactInfo.type || "Provider"}</p>
+              <p className="text-[10px] text-gray-500">{isServiceProvider ? "User" : contactInfo.type || "Provider"}</p>
             </div>
           </div>
           <button
@@ -1726,8 +1726,8 @@ const ScheduledServiceCard = ({ post, acceptedQuote, isServiceProvider, currentU
             onClick={async () => {
               if (window.confirm("Are you sure you want to cancel this scheduled visit?")) {
                 try {
-                  await axios.put(`${API}/posts/${post.id}/cancel?cancelled_by=${isServiceProvider ? 'service_provider' : 'customer'}`);
-                  alert("Visit cancelled. " + (isServiceProvider ? "Customer will be notified." : "You can view other quotations."));
+                  await axios.put(`${API}/posts/${post.id}/cancel?cancelled_by=${isServiceProvider ? 'service_provider' : 'user'}`);
+                  alert("Visit cancelled. " + (isServiceProvider ? "User will be notified." : "You can view other quotations."));
                   window.location.reload();
                 } catch (e) {
                   alert("Failed to cancel visit");
@@ -2216,8 +2216,8 @@ const ProfilePage = () => {
   const userTypeLabels = {
     business: { label: "Business", subtitle: "(Business Partner)", color: "bg-purple-500" },
     associate: { label: "Associate", subtitle: "(Service Provider)", color: "bg-green-500" },
-    customer: { label: "Customer", subtitle: "(User)", color: "bg-blue-500" },
-    user: { label: "Customer", subtitle: "(User)", color: "bg-blue-500" }
+    customer: { label: "User", subtitle: "(User)", color: "bg-blue-500" },
+    user: { label: "User", subtitle: "(User)", color: "bg-blue-500" }
   };
   const typeInfo = userTypeLabels[userType] || userTypeLabels.customer;
 
@@ -4351,9 +4351,9 @@ const HireAssociatePage = () => {
             <button
               onClick={() => navigate("/login")}
               className="mt-6 px-8 py-3 bg-white text-blue-700 font-bold rounded-full hover:bg-blue-50 transition-colors"
-              data-testid="customer-signup-button"
+              data-testid="user-signup-button"
             >
-              Sign Up as Customer
+              Sign Up as User
             </button>
           )}
         </div>
