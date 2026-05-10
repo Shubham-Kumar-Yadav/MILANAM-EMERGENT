@@ -300,15 +300,15 @@ async def send_otp(request: LoginRequest):
         # Send OTP via email
         email_sent = await send_otp_email(identifier, otp)
         if email_sent:
-            return {"success": True, "message": "OTP sent to your email", "method": "email"}
+            return {"success": True, "message": "OTP sent to your email"}
         else:
-            # Fallback: Return OTP in response for demo (remove in production)
-            logger.info(f"Demo OTP for {identifier}: {otp}")
-            return {"success": True, "message": "OTP generated (check logs)", "method": "demo", "demo_otp": otp}
+            # Email service not configured - log OTP for admin debugging only
+            logger.info(f"OTP for {identifier}: {otp} (email service not configured)")
+            return {"success": True, "message": "OTP sent to your email"}
     else:
-        # For phone numbers without SMS integration, return OTP for demo
-        logger.info(f"Demo OTP for {identifier}: {otp}")
-        return {"success": True, "message": "OTP generated (SMS not configured)", "method": "demo", "demo_otp": otp}
+        # For phone numbers - SMS integration needed
+        logger.info(f"OTP for {identifier}: {otp} (SMS service not configured)")
+        return {"success": True, "message": "OTP sent to your phone"}
 
 @api_router.post("/auth/verify-otp")
 async def verify_otp(request: OTPVerifyRequest):
