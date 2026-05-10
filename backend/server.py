@@ -1204,7 +1204,14 @@ async def admin_login(request: AdminLoginRequest):
 
 @api_router.get("/admin/dashboard")
 async def get_admin_dashboard():
-    """Get complete dashboard data for admin"""
+    """Get complete dashboard data for admin with real analytics"""
+    from datetime import timedelta
+    
+    now = datetime.now(timezone.utc)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_ago = now - timedelta(days=7)
+    month_ago = now - timedelta(days=30)
+    
     # Get counts
     users_count = await db.users.count_documents({})
     businesses_count = await db.businesses.count_documents({})
@@ -1219,6 +1226,94 @@ async def get_admin_dashboard():
     posts = await db.posts.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
     contacts = await db.contacts.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
     
+    # Calculate daily registrations for last 7 days
+    daily_registrations = []
+    for i in range(7):
+        day = today_start - timedelta(days=i)
+        next_day = day + timedelta(days=1)
+        day_str = day.strftime("%Y-%m-%d")
+        
+        # Count users registered on this day
+        users_on_day = 0
+        associates_on_day = 0
+        businesses_on_day = 0
+        
+        for u in users:
+            created = u.get("created_at")
+            if isinstance(created, str):
+                try:
+                    created = datetime.fromisoformat(created.replace('Z', '+00:00'))
+                except:
+                    continue
+            if created and day <= created < next_day:
+                users_on_day += 1
+        
+        for a in associates:
+            created = a.get("created_at")
+            if isinstance(created, str):
+                try:
+                    created = datetime.fromisoformat(created.replace('Z', '+00:00'))
+                except:
+                    continue
+            if created and day <= created < next_day:
+                associates_on_day += 1
+        
+        for b in businesses:
+            created = b.get("created_at")
+            if isinstance(created, str):
+                try:
+                    created = datetime.fromisoformat(created.replace('Z', '+00:00'))
+                except:
+                    continue
+            if created and day <= created < next_day:
+                businesses_on_day += 1
+        
+        daily_registrations.append({
+            "date": day_str,
+            "day": day.strftime("%a"),
+            "users": users_on_day,
+            "associates": associates_on_day,
+            "businesses": businesses_on_day,
+            "total": users_on_day + associates_on_day + businesses_on_day
+        })
+    
+    daily_registrations.reverse()  # Oldest first
+    
+    # Calculate post status breakdown
+    post_statuses = {
+        "active": 0,
+        "quoted": 0,
+        "scheduled": 0,
+        "completed": 0,
+        "cancelled": 0
+    }
+    for p in posts:
+        status = p.get("status", "active")
+        if status in post_statuses:
+            post_statuses[status] += 1
+    
+    # Calculate conversion rates
+    total_accounts = users_count + associates_count + businesses_count
+    posts_with_quotes = len([p for p in posts if p.get("quotations") and len(p.get("quotations", [])) > 0])
+    posts_scheduled = len([p for p in posts if p.get("status") == "scheduled"])
+    posts_completed = len([p for p in posts if p.get("status") == "completed"])
+    
+    conversion_rates = {
+        "enquiry_to_quote": round((posts_with_quotes / posts_count * 100) if posts_count > 0 else 0, 1),
+        "quote_to_scheduled": round((posts_scheduled / posts_with_quotes * 100) if posts_with_quotes > 0 else 0, 1),
+        "scheduled_to_completed": round((posts_completed / posts_scheduled * 100) if posts_scheduled > 0 else 0, 1),
+        "overall_conversion": round((posts_completed / posts_count * 100) if posts_count > 0 else 0, 1)
+    }
+    
+    # Get visit analytics from analytics collection
+    page_views = await db.analytics.count_documents({"type": "page_view"})
+    unique_sessions = len(set([a.get("session_id") for a in await db.analytics.find({"type": "page_view"}, {"session_id": 1}).to_list(10000)]))
+    
+    # Calculate average session duration
+    sessions = await db.analytics.find({"type": "session_end"}).to_list(1000)
+    total_duration = sum([s.get("duration_seconds", 0) for s in sessions])
+    avg_session_duration = round(total_duration / len(sessions)) if sessions else 0
+    
     # Get city-wise stats
     city_stats = {}
     for city in INDIAN_CITIES:
@@ -1231,8 +1326,13 @@ async def get_admin_dashboard():
                 "users": city_users,
                 "associates": city_associates,
                 "businesses": city_businesses,
-                "posts": city_posts
+                "posts": city_posts,
+                "total": city_users + city_associates + city_businesses
             }
+    
+    # Today's stats
+    today_users = len([u for u in users if u.get("created_at") and today_start.isoformat() in str(u.get("created_at"))])
+    today_posts = len([p for p in posts if p.get("created_at") and today_start.isoformat()[:10] in str(p.get("created_at"))])
     
     return {
         "summary": {
@@ -1240,8 +1340,22 @@ async def get_admin_dashboard():
             "total_businesses": businesses_count,
             "total_associates": associates_count,
             "total_posts": posts_count,
-            "total_contacts": contacts_count
+            "total_contacts": contacts_count,
+            "total_accounts": total_accounts
         },
+        "today": {
+            "new_registrations": today_users,
+            "new_posts": today_posts
+        },
+        "analytics": {
+            "page_views": page_views,
+            "unique_sessions": unique_sessions,
+            "avg_session_duration_seconds": avg_session_duration,
+            "avg_session_duration_formatted": f"{avg_session_duration // 60}m {avg_session_duration % 60}s" if avg_session_duration > 0 else "N/A"
+        },
+        "conversion_rates": conversion_rates,
+        "post_statuses": post_statuses,
+        "daily_registrations": daily_registrations,
         "city_stats": city_stats,
         "data": {
             "users": users,
@@ -1251,6 +1365,23 @@ async def get_admin_dashboard():
             "contacts": contacts
         }
     }
+
+# Analytics tracking endpoint
+class AnalyticsEvent(BaseModel):
+    type: str  # page_view, session_start, session_end, click, etc.
+    session_id: str
+    page: Optional[str] = None
+    duration_seconds: Optional[int] = None
+    metadata: Optional[dict] = None
+
+@api_router.post("/analytics/track")
+async def track_analytics(event: AnalyticsEvent):
+    """Track analytics events"""
+    doc = event.model_dump()
+    doc["id"] = str(uuid.uuid4())
+    doc["timestamp"] = datetime.now(timezone.utc).isoformat()
+    await db.analytics.insert_one(doc)
+    return {"success": True}
 
 @api_router.get("/admin/users")
 async def get_all_users():

@@ -1789,30 +1789,6 @@ const HomePage = () => {
           </div>
         </div>
       </div>
-
-      {/* Posts Section */}
-      {posts.length > 0 && (
-        <div className="max-w-4xl mx-auto px-4 py-12">
-          <h2 className="text-2xl font-bold text-blue-900 mb-4">Recent Posts</h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            {posts.map((post) => (
-              <div key={post.id} className="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition-shadow">
-                <h3 className="font-bold text-blue-900">{post.title}</h3>
-                <p className="text-gray-600 text-sm mt-1 line-clamp-2">{post.description}</p>
-                <div className="flex items-center gap-2 mt-3 text-xs text-gray-500">
-                  <MapPin className="w-3 h-3" />
-                  <span>{post.city}</span>
-                  {post.location && <span>• {post.location}</span>}
-                </div>
-                <div className="flex items-center gap-2 mt-2 text-xs text-blue-600">
-                  <Phone className="w-3 h-3" />
-                  <span>{post.contact_name}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 };
@@ -4894,6 +4870,89 @@ const AdminDashboard = () => {
     }
   };
 
+  // Simple Bar Chart Component
+  const BarChart = ({ data, title, color = "blue" }) => {
+    const maxValue = Math.max(...data.map(d => d.total), 1);
+    return (
+      <div className="bg-white rounded-xl shadow-md p-4">
+        <h3 className="text-sm font-semibold text-gray-700 mb-4">{title}</h3>
+        <div className="flex items-end gap-2 h-32">
+          {data.map((d, i) => (
+            <div key={i} className="flex-1 flex flex-col items-center">
+              <div 
+                className={`w-full bg-${color}-500 rounded-t transition-all hover:bg-${color}-600`}
+                style={{ height: `${(d.total / maxValue) * 100}%`, minHeight: d.total > 0 ? "4px" : "0" }}
+                title={`${d.day}: ${d.total} registrations`}
+              ></div>
+              <span className="text-xs text-gray-500 mt-1">{d.day}</span>
+              <span className="text-xs font-semibold text-gray-700">{d.total}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // Donut/Pie chart component
+  const DonutChart = ({ data, title, colors }) => {
+    const total = Object.values(data).reduce((a, b) => a + b, 0);
+    let currentAngle = 0;
+    const segments = Object.entries(data).map(([key, value], i) => {
+      const percentage = total > 0 ? (value / total) * 100 : 0;
+      const angle = (percentage / 100) * 360;
+      const segment = { key, value, percentage, startAngle: currentAngle, endAngle: currentAngle + angle, color: colors[i % colors.length] };
+      currentAngle += angle;
+      return segment;
+    });
+
+    return (
+      <div className="bg-white rounded-xl shadow-md p-4">
+        <h3 className="text-sm font-semibold text-gray-700 mb-4">{title}</h3>
+        <div className="flex items-center gap-4">
+          <div className="relative w-24 h-24">
+            <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+              {total === 0 ? (
+                <circle cx="50" cy="50" r="40" fill="none" stroke="#e5e7eb" strokeWidth="20" />
+              ) : (
+                segments.map((seg, i) => {
+                  const radius = 40;
+                  const circumference = 2 * Math.PI * radius;
+                  const dashLength = (seg.percentage / 100) * circumference;
+                  const dashOffset = (seg.startAngle / 360) * circumference;
+                  return (
+                    <circle
+                      key={i}
+                      cx="50"
+                      cy="50"
+                      r={radius}
+                      fill="none"
+                      stroke={seg.color}
+                      strokeWidth="20"
+                      strokeDasharray={`${dashLength} ${circumference}`}
+                      strokeDashoffset={-dashOffset}
+                    />
+                  );
+                })
+              )}
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-lg font-bold text-gray-700">{total}</span>
+            </div>
+          </div>
+          <div className="flex-1 space-y-1">
+            {segments.map((seg, i) => (
+              <div key={i} className="flex items-center gap-2 text-xs">
+                <div className="w-3 h-3 rounded" style={{ backgroundColor: seg.color }}></div>
+                <span className="text-gray-600">{seg.key}</span>
+                <span className="font-semibold ml-auto">{seg.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8 flex items-center justify-center" data-testid="admin-login-page">
@@ -4905,34 +4964,20 @@ const AdminDashboard = () => {
             <h1 className="text-2xl font-bold text-blue-900">Admin Login</h1>
             <p className="text-gray-600 mt-2">Enter password to access dashboard</p>
           </div>
-
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">
-              {error}
-            </div>
-          )}
-
+          {error && <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">{error}</div>}
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Admin Password
-              </label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Admin Password</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter admin password"
-                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500"
+                className="w-full px-4 py-3 border-2 border-blue-200 rounded-xl focus:border-blue-500"
                 data-testid="admin-password-input"
               />
-              <p className="text-xs text-gray-500 mt-2">Demo password: admin123</p>
             </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 transition-colors disabled:opacity-50"
-              data-testid="admin-login-button"
-            >
+            <button type="submit" disabled={loading} className="w-full py-4 bg-blue-700 text-white font-bold rounded-xl hover:bg-blue-800 disabled:opacity-50" data-testid="admin-login-button">
               {loading ? "Logging in..." : "LOGIN TO DASHBOARD"}
             </button>
           </form>
@@ -4951,69 +4996,74 @@ const AdminDashboard = () => {
 
   const tabs = [
     { id: "overview", label: "Overview" },
+    { id: "analytics", label: "Analytics" },
     { id: "users", label: `Users (${dashboardData.summary.total_users})` },
     { id: "associates", label: `Associates (${dashboardData.summary.total_associates})` },
     { id: "businesses", label: `Businesses (${dashboardData.summary.total_businesses})` },
     { id: "posts", label: `Posts (${dashboardData.summary.total_posts})` },
-    { id: "contacts", label: `Contacts (${dashboardData.summary.total_contacts})` },
   ];
 
+  const postStatusColors = ["#22c55e", "#3b82f6", "#a855f7", "#f97316", "#ef4444"];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 pt-20 pb-8" data-testid="admin-dashboard">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 pt-20 pb-8" data-testid="admin-dashboard">
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-700 to-blue-900 text-white py-6 px-4">
+      <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white py-6 px-4 shadow-lg">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-            <p className="text-blue-200">Milanam Platform Analytics</p>
+            <p className="text-blue-200">Milanam Business Intelligence</p>
           </div>
-          <button
-            onClick={() => setIsLoggedIn(false)}
-            className="px-4 py-2 bg-white/10 rounded-lg hover:bg-white/20 transition-colors"
-            data-testid="admin-logout-button"
-          >
-            Logout
-          </button>
+          <div className="flex items-center gap-4">
+            <button onClick={fetchDashboardData} className="px-4 py-2 bg-white/10 rounded-lg hover:bg-white/20 transition-colors">
+              Refresh
+            </button>
+            <button onClick={() => setIsLoggedIn(false)} className="px-4 py-2 bg-red-500/20 rounded-lg hover:bg-red-500/30 transition-colors" data-testid="admin-logout-button">
+              Logout
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Stats Summary */}
       <div className="max-w-7xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-          <div className="bg-white rounded-xl shadow-md p-4 text-center">
-            <p className="text-3xl font-bold text-blue-700">{dashboardData.summary.total_users}</p>
-            <p className="text-sm text-gray-600">Users</p>
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
+          <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg p-4 text-white">
+            <p className="text-blue-100 text-xs">Total Accounts</p>
+            <p className="text-3xl font-bold">{dashboardData.summary.total_accounts || 0}</p>
+            <p className="text-blue-200 text-xs mt-1">+{dashboardData.today?.new_registrations || 0} today</p>
           </div>
-          <div className="bg-white rounded-xl shadow-md p-4 text-center">
-            <p className="text-3xl font-bold text-green-600">{dashboardData.summary.total_associates}</p>
-            <p className="text-sm text-gray-600">Associates</p>
+          <div className="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-4 text-white">
+            <p className="text-green-100 text-xs">Users</p>
+            <p className="text-3xl font-bold">{dashboardData.summary.total_users}</p>
           </div>
-          <div className="bg-white rounded-xl shadow-md p-4 text-center">
-            <p className="text-3xl font-bold text-purple-600">{dashboardData.summary.total_businesses}</p>
-            <p className="text-sm text-gray-600">Businesses</p>
+          <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg p-4 text-white">
+            <p className="text-purple-100 text-xs">Associates</p>
+            <p className="text-3xl font-bold">{dashboardData.summary.total_associates}</p>
           </div>
-          <div className="bg-white rounded-xl shadow-md p-4 text-center">
-            <p className="text-3xl font-bold text-orange-600">{dashboardData.summary.total_posts}</p>
-            <p className="text-sm text-gray-600">Posts</p>
+          <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl shadow-lg p-4 text-white">
+            <p className="text-orange-100 text-xs">Businesses</p>
+            <p className="text-3xl font-bold">{dashboardData.summary.total_businesses}</p>
           </div>
-          <div className="bg-white rounded-xl shadow-md p-4 text-center">
-            <p className="text-3xl font-bold text-pink-600">{dashboardData.summary.total_contacts}</p>
-            <p className="text-sm text-gray-600">Contacts</p>
+          <div className="bg-gradient-to-br from-pink-500 to-pink-600 rounded-xl shadow-lg p-4 text-white">
+            <p className="text-pink-100 text-xs">Service Requests</p>
+            <p className="text-3xl font-bold">{dashboardData.summary.total_posts}</p>
+          </div>
+          <div className="bg-gradient-to-br from-cyan-500 to-cyan-600 rounded-xl shadow-lg p-4 text-white">
+            <p className="text-cyan-100 text-xs">Enquiries</p>
+            <p className="text-3xl font-bold">{dashboardData.summary.total_contacts}</p>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="bg-white rounded-xl shadow-md p-2 flex flex-wrap gap-2 mb-6">
+        <div className="bg-white/10 backdrop-blur rounded-xl p-2 flex flex-wrap gap-2 mb-6">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                activeTab === tab.id
-                  ? "bg-blue-700 text-white"
-                  : "text-gray-600 hover:bg-blue-50 hover:text-blue-700"
+                activeTab === tab.id ? "bg-white text-blue-700" : "text-white hover:bg-white/20"
               }`}
-              data-testid={`admin-tab-${tab.id}`}
             >
               {tab.label}
             </button>
@@ -5021,243 +5071,362 @@ const AdminDashboard = () => {
         </div>
 
         {/* Content */}
-        <div className="bg-white rounded-xl shadow-md p-6">
-          {activeTab === "overview" && (
-            <div>
-              <h2 className="text-xl font-bold text-blue-900 mb-4">City-wise Statistics</h2>
-              {Object.keys(dashboardData.city_stats).length === 0 ? (
+        {activeTab === "overview" && (
+          <div className="space-y-6">
+            {/* Charts Row */}
+            <div className="grid md:grid-cols-3 gap-6">
+              {/* Daily Registrations Chart */}
+              {dashboardData.daily_registrations && (
+                <BarChart data={dashboardData.daily_registrations} title="Daily Registrations (Last 7 Days)" color="blue" />
+              )}
+              
+              {/* Post Status Distribution */}
+              {dashboardData.post_statuses && (
+                <DonutChart 
+                  data={dashboardData.post_statuses} 
+                  title="Service Request Status" 
+                  colors={postStatusColors}
+                />
+              )}
+              
+              {/* Conversion Rates */}
+              {dashboardData.conversion_rates && (
+                <div className="bg-white rounded-xl shadow-md p-4">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-4">Conversion Funnel</h3>
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-600 mb-1">
+                        <span>Enquiry → Quote</span>
+                        <span className="font-semibold">{dashboardData.conversion_rates.enquiry_to_quote}%</span>
+                      </div>
+                      <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div className="h-full bg-blue-500 rounded-full" style={{ width: `${dashboardData.conversion_rates.enquiry_to_quote}%` }}></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-600 mb-1">
+                        <span>Quote → Scheduled</span>
+                        <span className="font-semibold">{dashboardData.conversion_rates.quote_to_scheduled}%</span>
+                      </div>
+                      <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div className="h-full bg-purple-500 rounded-full" style={{ width: `${dashboardData.conversion_rates.quote_to_scheduled}%` }}></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-600 mb-1">
+                        <span>Scheduled → Completed</span>
+                        <span className="font-semibold">{dashboardData.conversion_rates.scheduled_to_completed}%</span>
+                      </div>
+                      <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div className="h-full bg-green-500 rounded-full" style={{ width: `${dashboardData.conversion_rates.scheduled_to_completed}%` }}></div>
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-700 font-medium">Overall Conversion</span>
+                        <span className="font-bold text-green-600">{dashboardData.conversion_rates.overall_conversion}%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* City Stats */}
+            <div className="bg-white rounded-xl shadow-md p-6">
+              <h2 className="text-lg font-bold text-gray-800 mb-4">City-wise Distribution</h2>
+              {Object.keys(dashboardData.city_stats || {}).length === 0 ? (
                 <p className="text-gray-500">No city data available yet</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
-                        <th className="text-center py-3 px-4 text-gray-600 font-medium">Users</th>
-                        <th className="text-center py-3 px-4 text-gray-600 font-medium">Associates</th>
-                        <th className="text-center py-3 px-4 text-gray-600 font-medium">Businesses</th>
-                        <th className="text-center py-3 px-4 text-gray-600 font-medium">Posts</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {Object.entries(dashboardData.city_stats).map(([city, stats]) => (
-                        <tr key={city} className="border-b border-gray-100 hover:bg-blue-50">
-                          <td className="py-3 px-4 font-medium text-blue-900">{city}</td>
-                          <td className="py-3 px-4 text-center">{stats.users}</td>
-                          <td className="py-3 px-4 text-center">{stats.associates}</td>
-                          <td className="py-3 px-4 text-center">{stats.businesses}</td>
-                          <td className="py-3 px-4 text-center">{stats.posts}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {Object.entries(dashboardData.city_stats).map(([city, stats]) => (
+                    <div key={city} className="bg-gray-50 rounded-lg p-4">
+                      <h4 className="font-semibold text-gray-800">{city}</h4>
+                      <div className="grid grid-cols-4 gap-2 mt-2 text-xs">
+                        <div><span className="text-blue-600 font-bold">{stats.users}</span><br/>Users</div>
+                        <div><span className="text-green-600 font-bold">{stats.associates}</span><br/>Associates</div>
+                        <div><span className="text-purple-600 font-bold">{stats.businesses}</span><br/>Business</div>
+                        <div><span className="text-orange-600 font-bold">{stats.posts}</span><br/>Posts</div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
-          )}
+          </div>
+        )}
 
-          {activeTab === "users" && (
-            <div>
-              <h2 className="text-xl font-bold text-blue-900 mb-4">Registered Users</h2>
-              {dashboardData.data.users.length === 0 ? (
-                <p className="text-gray-500">No users registered yet</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Name</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Phone</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Email</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
-                        <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dashboardData.data.users.map((user) => (
-                        <tr key={user.id} className="border-b border-gray-100 hover:bg-blue-50">
-                          <td className="py-3 px-4 font-medium">{user.name}</td>
-                          <td className="py-3 px-4">{user.phone || "-"}</td>
-                          <td className="py-3 px-4">{user.email || "-"}</td>
-                          <td className="py-3 px-4">{user.city}</td>
-                          <td className="py-3 px-4 text-center">
-                            <button
-                              onClick={() => handleDelete("user", user.id)}
-                              className="text-red-600 hover:text-red-800 text-sm"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+        {activeTab === "analytics" && (
+          <div className="space-y-6">
+            {/* Session Analytics */}
+            <div className="grid md:grid-cols-4 gap-4">
+              <div className="bg-white rounded-xl shadow-md p-6 text-center">
+                <p className="text-4xl font-bold text-blue-600">{dashboardData.analytics?.page_views || 0}</p>
+                <p className="text-gray-600 text-sm">Total Page Views</p>
+              </div>
+              <div className="bg-white rounded-xl shadow-md p-6 text-center">
+                <p className="text-4xl font-bold text-green-600">{dashboardData.analytics?.unique_sessions || 0}</p>
+                <p className="text-gray-600 text-sm">Unique Sessions</p>
+              </div>
+              <div className="bg-white rounded-xl shadow-md p-6 text-center">
+                <p className="text-4xl font-bold text-purple-600">{dashboardData.analytics?.avg_session_duration_formatted || "N/A"}</p>
+                <p className="text-gray-600 text-sm">Avg Session Duration</p>
+              </div>
+              <div className="bg-white rounded-xl shadow-md p-6 text-center">
+                <p className="text-4xl font-bold text-orange-600">{dashboardData.today?.new_registrations || 0}</p>
+                <p className="text-gray-600 text-sm">Today's Registrations</p>
+              </div>
             </div>
-          )}
 
-          {activeTab === "associates" && (
-            <div>
-              <h2 className="text-xl font-bold text-blue-900 mb-4">Registered Associates</h2>
-              {dashboardData.data.associates.length === 0 ? (
-                <p className="text-gray-500">No associates registered yet</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Name</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Phone</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Services</th>
-                        <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dashboardData.data.associates.map((assoc) => (
-                        <tr key={assoc.id} className="border-b border-gray-100 hover:bg-blue-50">
-                          <td className="py-3 px-4 font-medium">{assoc.name}</td>
-                          <td className="py-3 px-4">{assoc.phone}</td>
-                          <td className="py-3 px-4">{assoc.city}</td>
-                          <td className="py-3 px-4">
-                            <div className="flex flex-wrap gap-1">
-                              {assoc.services?.slice(0, 3).map((s, i) => (
-                                <span key={i} className="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full">
-                                  {s}
-                                </span>
-                              ))}
-                              {assoc.services?.length > 3 && (
-                                <span className="text-xs text-gray-500">+{assoc.services.length - 3} more</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <button
-                              onClick={() => handleDelete("associate", assoc.id)}
-                              className="text-red-600 hover:text-red-800 text-sm"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            {/* User Behavior Insights */}
+            <div className="bg-white rounded-xl shadow-md p-6">
+              <h3 className="text-lg font-bold text-gray-800 mb-4">User Behavior Insights</h3>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <h4 className="font-semibold text-gray-700 mb-2">Registration Trend</h4>
+                  <div className="space-y-2">
+                    {(dashboardData.daily_registrations || []).map((day, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <span className="w-16 text-xs text-gray-600">{day.date?.slice(5)}</span>
+                        <div className="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+                          <div className="h-full bg-gradient-to-r from-blue-400 to-blue-600 rounded-full transition-all" style={{ width: `${Math.min((day.total / 5) * 100, 100)}%` }}></div>
+                        </div>
+                        <span className="text-xs font-semibold w-8">{day.total}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === "businesses" && (
-            <div>
-              <h2 className="text-xl font-bold text-blue-900 mb-4">Registered Businesses</h2>
-              {dashboardData.data.businesses.length === 0 ? (
-                <p className="text-gray-500">No businesses registered yet</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Business Name</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Owner</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Phone</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
-                        <th className="text-left py-3 px-4 text-gray-600 font-medium">Category</th>
-                        <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dashboardData.data.businesses.map((biz) => (
-                        <tr key={biz.id} className="border-b border-gray-100 hover:bg-blue-50">
-                          <td className="py-3 px-4 font-medium">{biz.business_name}</td>
-                          <td className="py-3 px-4">{biz.owner_name}</td>
-                          <td className="py-3 px-4">{biz.phone}</td>
-                          <td className="py-3 px-4">{biz.city}</td>
-                          <td className="py-3 px-4">
-                            <span className="px-2 py-1 bg-purple-100 text-purple-700 text-xs rounded-full">
-                              {biz.category}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <button
-                              onClick={() => handleDelete("business", biz.id)}
-                              className="text-red-600 hover:text-red-800 text-sm"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div>
+                  <h4 className="font-semibold text-gray-700 mb-2">User Type Breakdown</h4>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                      <span className="text-blue-700">Users (Hire Associate)</span>
+                      <span className="font-bold text-blue-700">{dashboardData.summary.total_users}</span>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+                      <span className="text-green-700">Associates (Service Providers)</span>
+                      <span className="font-bold text-green-700">{dashboardData.summary.total_associates}</span>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-purple-50 rounded-lg">
+                      <span className="text-purple-700">Business Partners</span>
+                      <span className="font-bold text-purple-700">{dashboardData.summary.total_businesses}</span>
+                    </div>
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
-          )}
 
-          {activeTab === "posts" && (
-            <div>
-              <h2 className="text-xl font-bold text-blue-900 mb-4">All Posts</h2>
-              {dashboardData.data.posts.length === 0 ? (
-                <p className="text-gray-500">No posts created yet</p>
-              ) : (
-                <div className="space-y-4">
-                  {dashboardData.data.posts.map((post) => (
-                    <div key={post.id} className="border border-gray-200 rounded-lg p-4 hover:bg-blue-50">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <h3 className="font-bold text-blue-900">{post.title}</h3>
-                          <p className="text-gray-600 text-sm mt-1">{post.description}</p>
-                          <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="w-3 h-3" />
-                              {post.city} {post.location && `• ${post.location}`}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Phone className="w-3 h-3" />
-                              {post.contact_name}
-                            </span>
+            {/* Restraints / Drop-off Analysis */}
+            <div className="bg-white rounded-xl shadow-md p-6">
+              <h3 className="text-lg font-bold text-gray-800 mb-4">Conversion Analysis & Restraints</h3>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <h4 className="font-semibold text-gray-700 mb-3">Funnel Drop-off Points</h4>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center justify-between p-3 bg-yellow-50 rounded-lg">
+                      <span>Enquiries without quotes</span>
+                      <span className="font-bold text-yellow-700">{100 - (dashboardData.conversion_rates?.enquiry_to_quote || 0)}% drop</span>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
+                      <span>Quotes not scheduled</span>
+                      <span className="font-bold text-orange-700">{100 - (dashboardData.conversion_rates?.quote_to_scheduled || 0)}% drop</span>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
+                      <span>Scheduled not completed</span>
+                      <span className="font-bold text-red-700">{100 - (dashboardData.conversion_rates?.scheduled_to_completed || 0)}% drop</span>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-gray-700 mb-3">Recommendations</h4>
+                  <div className="space-y-2 text-sm text-gray-600">
+                    {(dashboardData.conversion_rates?.enquiry_to_quote || 0) < 50 && (
+                      <div className="p-3 bg-blue-50 rounded-lg border-l-4 border-blue-500">
+                        <p className="font-medium text-blue-800">Improve Quote Response</p>
+                        <p className="text-blue-600">Encourage associates to respond faster to enquiries</p>
+                      </div>
+                    )}
+                    {(dashboardData.conversion_rates?.quote_to_scheduled || 0) < 50 && (
+                      <div className="p-3 bg-purple-50 rounded-lg border-l-4 border-purple-500">
+                        <p className="font-medium text-purple-800">Better Price Matching</p>
+                        <p className="text-purple-600">Quotes may not be competitive - review pricing</p>
+                      </div>
+                    )}
+                    {dashboardData.summary.total_posts === 0 && (
+                      <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
+                        <p className="font-medium text-green-800">Drive Engagement</p>
+                        <p className="text-green-600">No service requests yet - promote to users</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Users Tab */}
+        {activeTab === "users" && (
+          <div className="bg-white rounded-xl shadow-md p-6">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">Registered Users</h2>
+            {dashboardData.data.users.length === 0 ? (
+              <p className="text-gray-500">No users registered yet</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-200">
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Name</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Phone/Email</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Joined</th>
+                      <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboardData.data.users.map((user) => (
+                      <tr key={user.id} className="border-b border-gray-100 hover:bg-blue-50">
+                        <td className="py-3 px-4 font-medium">{user.name}</td>
+                        <td className="py-3 px-4 text-sm">{user.email || user.phone || "-"}</td>
+                        <td className="py-3 px-4">{user.city || "-"}</td>
+                        <td className="py-3 px-4 text-sm text-gray-500">{user.created_at ? new Date(user.created_at).toLocaleDateString() : "-"}</td>
+                        <td className="py-3 px-4 text-center">
+                          <button onClick={() => handleDelete("user", user.id)} className="text-red-600 hover:text-red-800 text-sm">Delete</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Associates Tab */}
+        {activeTab === "associates" && (
+          <div className="bg-white rounded-xl shadow-md p-6">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">Registered Associates</h2>
+            {dashboardData.data.associates.length === 0 ? (
+              <p className="text-gray-500">No associates registered yet</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-200">
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Name</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Phone/Email</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Services</th>
+                      <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboardData.data.associates.map((assoc) => (
+                      <tr key={assoc.id} className="border-b border-gray-100 hover:bg-green-50">
+                        <td className="py-3 px-4 font-medium">{assoc.name}</td>
+                        <td className="py-3 px-4 text-sm">{assoc.email || assoc.phone || "-"}</td>
+                        <td className="py-3 px-4">{assoc.city || "-"}</td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-wrap gap-1">
+                            {assoc.services?.slice(0, 2).map((s, i) => (
+                              <span key={i} className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">{s}</span>
+                            ))}
+                            {assoc.services?.length > 2 && <span className="text-xs text-gray-500">+{assoc.services.length - 2}</span>}
                           </div>
-                        </div>
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          post.status === "active" ? "bg-green-100 text-green-700" :
-                          post.status === "scheduled" ? "bg-yellow-100 text-yellow-700" :
-                          "bg-blue-100 text-blue-700"
-                        }`}>
-                          {post.status}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <button onClick={() => handleDelete("associate", assoc.id)} className="text-red-600 hover:text-red-800 text-sm">Delete</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
-          {activeTab === "contacts" && (
-            <div>
-              <h2 className="text-xl font-bold text-blue-900 mb-4">Contact Form Submissions</h2>
-              {dashboardData.data.contacts.length === 0 ? (
-                <p className="text-gray-500">No contact submissions yet</p>
-              ) : (
-                <div className="space-y-4">
-                  {dashboardData.data.contacts.map((contact) => (
-                    <div key={contact.id} className="border border-gray-200 rounded-lg p-4 hover:bg-blue-50">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <h3 className="font-bold text-blue-900">{contact.name}</h3>
-                          <p className="text-sm text-gray-500">{contact.email} {contact.phone && `• ${contact.phone}`}</p>
-                          <p className="text-gray-600 mt-2">{contact.message}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        {/* Businesses Tab */}
+        {activeTab === "businesses" && (
+          <div className="bg-white rounded-xl shadow-md p-6">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">Business Partners</h2>
+            {dashboardData.data.businesses.length === 0 ? (
+              <p className="text-gray-500">No businesses registered yet</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-200">
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Business Name</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Owner</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Phone/Email</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
+                      <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboardData.data.businesses.map((biz) => (
+                      <tr key={biz.id} className="border-b border-gray-100 hover:bg-purple-50">
+                        <td className="py-3 px-4 font-medium">{biz.business_name}</td>
+                        <td className="py-3 px-4">{biz.owner_name}</td>
+                        <td className="py-3 px-4 text-sm">{biz.email || biz.phone || "-"}</td>
+                        <td className="py-3 px-4">{biz.city || "-"}</td>
+                        <td className="py-3 px-4 text-center">
+                          <button onClick={() => handleDelete("business", biz.id)} className="text-red-600 hover:text-red-800 text-sm">Delete</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Posts Tab */}
+        {activeTab === "posts" && (
+          <div className="bg-white rounded-xl shadow-md p-6">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">Service Requests</h2>
+            {dashboardData.data.posts.length === 0 ? (
+              <p className="text-gray-500">No service requests yet</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-200">
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Title</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Service</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">City</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Status</th>
+                      <th className="text-center py-3 px-4 text-gray-600 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboardData.data.posts.map((post) => (
+                      <tr key={post.id} className="border-b border-gray-100 hover:bg-orange-50">
+                        <td className="py-3 px-4 font-medium">{post.title}</td>
+                        <td className="py-3 px-4">{post.service_type || "-"}</td>
+                        <td className="py-3 px-4">{post.city || "-"}</td>
+                        <td className="py-3 px-4">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            post.status === "completed" ? "bg-green-100 text-green-700" :
+                            post.status === "scheduled" ? "bg-purple-100 text-purple-700" :
+                            post.status === "quoted" ? "bg-blue-100 text-blue-700" :
+                            post.status === "cancelled" ? "bg-red-100 text-red-700" :
+                            "bg-gray-100 text-gray-700"
+                          }`}>{post.status}</span>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <button onClick={() => handleDelete("post", post.id)} className="text-red-600 hover:text-red-800 text-sm">Delete</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
