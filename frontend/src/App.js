@@ -1108,10 +1108,7 @@ const LoginPage = () => {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <MilanamLogo />
-          </div>
-          <h1 className="text-2xl font-bold text-blue-900 italic">
+          <h1 className="text-2xl font-bold text-blue-900">
             {step === "select-type" && "LOGIN / SIGN UP"}
             {step === "phone" && "WELCOME"}
             {step === "otp" && "VERIFY OTP"}
