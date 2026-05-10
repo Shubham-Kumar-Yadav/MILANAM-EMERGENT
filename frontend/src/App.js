@@ -1206,6 +1206,7 @@ const LoginPage = () => {
 
   const [existingUserData, setExistingUserData] = useState(null);
   const [newUserName, setNewUserName] = useState("");
+  const [newUserCity, setNewUserCity] = useState("");
 
   const [demoOtp, setDemoOtp] = useState("");
   
@@ -1248,6 +1249,12 @@ const LoginPage = () => {
       return;
     }
     
+    // For new users, require city
+    if (!existingUserData && !newUserCity) {
+      setError("Please select your city");
+      return;
+    }
+    
     setLoading(true);
     setError("");
     try {
@@ -1279,7 +1286,7 @@ const LoginPage = () => {
               name: newUserName.trim(),
               phone: isEmail ? "" : phoneOrEmail,
               email: isEmail ? phoneOrEmail : "",
-              city: "Bangalore",
+              city: newUserCity,
               services: [],
               experience: "",
               description: ""
@@ -1294,7 +1301,7 @@ const LoginPage = () => {
               owner_name: newUserName.trim(),
               phone: isEmail ? "" : phoneOrEmail,
               email: isEmail ? phoneOrEmail : "",
-              city: "Bangalore",
+              city: newUserCity,
               category: "Other",
               description: ""
             };
@@ -1308,7 +1315,7 @@ const LoginPage = () => {
               name: newUserName.trim(),
               phone: isEmail ? "" : phoneOrEmail,
               email: isEmail ? phoneOrEmail : "",
-              city: "Bangalore",
+              city: newUserCity,
               user_type: "customer"
             };
             const regRes = await axios.post(`${API}/auth/register`, userData);
@@ -1479,8 +1486,8 @@ const LoginPage = () => {
                 <p className="text-xs text-green-600 mt-1">{phoneOrEmail}</p>
               </div>
             ) : (
-              <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 mb-4">
-                <p className="text-sm text-blue-600 mb-2 text-center">New to Milanam? Enter your name</p>
+              <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 mb-4 space-y-3">
+                <p className="text-sm text-blue-600 mb-2 text-center">New to Milanam? Complete your details</p>
                 <input
                   type="text"
                   value={newUserName}
@@ -1489,6 +1496,25 @@ const LoginPage = () => {
                   className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all placeholder:text-gray-500 bg-white"
                   data-testid="new-user-name-input"
                 />
+                <select
+                  value={newUserCity}
+                  onChange={(e) => setNewUserCity(e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all bg-white"
+                  data-testid="new-user-city-select"
+                >
+                  <option value="">Select your city</option>
+                  <option value="Mumbai">Mumbai</option>
+                  <option value="Delhi">Delhi</option>
+                  <option value="Bangalore">Bangalore</option>
+                  <option value="Hyderabad">Hyderabad</option>
+                  <option value="Chennai">Chennai</option>
+                  <option value="Kolkata">Kolkata</option>
+                  <option value="Pune">Pune</option>
+                  <option value="Ahmedabad">Ahmedabad</option>
+                  <option value="Jaipur">Jaipur</option>
+                  <option value="Lucknow">Lucknow</option>
+                  <option value="Other">Other</option>
+                </select>
               </div>
             )}
             

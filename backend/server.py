@@ -894,26 +894,33 @@ async def get_post_details(post_id: str):
 
 @api_router.get("/profile-stats/{user_type}/{identifier}")
 async def get_profile_stats(user_type: str, identifier: str):
-    """Get profile statistics for a user based on their type"""
-    import random
+    """Get profile statistics for a user based on their actual data"""
     
     # Get user data based on type
     user_data = None
+    user_id = None
+    
     if user_type == "customer" or user_type == "user":
         user_data = await db.users.find_one(
-            {"$or": [{"id": identifier}, {"phone": identifier}]},
+            {"$or": [{"id": identifier}, {"phone": identifier}, {"email": identifier}]},
             {"_id": 0}
         )
+        if user_data:
+            user_id = user_data.get("id")
     elif user_type == "associate":
         user_data = await db.associates.find_one(
-            {"$or": [{"id": identifier}, {"phone": identifier}]},
+            {"$or": [{"id": identifier}, {"phone": identifier}, {"email": identifier}]},
             {"_id": 0}
         )
+        if user_data:
+            user_id = user_data.get("id")
     elif user_type == "business":
         user_data = await db.businesses.find_one(
-            {"$or": [{"id": identifier}, {"phone": identifier}]},
+            {"$or": [{"id": identifier}, {"phone": identifier}, {"email": identifier}]},
             {"_id": 0}
         )
+        if user_data:
+            user_id = user_data.get("id")
     
     if not user_data:
         raise HTTPException(status_code=404, detail="User not found")
@@ -923,27 +930,62 @@ async def get_profile_stats(user_type: str, identifier: str):
     if isinstance(joining_date, datetime):
         joining_date = joining_date.isoformat()
     
-    # Generate demo stats (in production, these would come from actual transaction data)
-    # Base stats on user type
+    # Calculate REAL stats from actual data
     if user_type == "customer" or user_type == "user":
+        # Count actual service requests by this user
+        service_requests = await db.posts.count_documents({"user_id": user_id})
+        
+        # Get actual ratings (from completed services where user was rated)
+        # For now, new users have 0 ratings
+        rating_data = await db.ratings.find({"rated_user_id": user_id}).to_list(100)
+        total_reviews = len(rating_data)
+        avg_rating = sum(r.get("rating", 0) for r in rating_data) / total_reviews if total_reviews > 0 else 0
+        
         return {
-            "rating": round(random.uniform(3.5, 5.0), 1),
-            "total_reviews": random.randint(0, 20),
-            "service_requests": random.randint(0, 15),
+            "rating": round(avg_rating, 1),
+            "total_reviews": total_reviews,
+            "service_requests": service_requests,
             "joining_date": joining_date
         }
     else:
-        # Associate or Business stats
-        visits = random.randint(10, 200)
-        avg_earning = random.randint(1500, 5000)
+        # Associate or Business - calculate from actual completed jobs
+        # Count completed visits
+        completed_posts = await db.posts.find({
+            "status": "completed",
+            "accepted_quotation_id": {"$exists": True}
+        }).to_list(1000)
+        
+        # Filter to find posts where this provider was the accepted one
+        visits_completed = 0
+        total_earning = 0
+        highest_earning = 0
+        earnings_list = []
+        
+        for post in completed_posts:
+            for q in post.get("quotations", []):
+                if q.get("associate_id") == user_id and q.get("id") == post.get("accepted_quotation_id"):
+                    visits_completed += 1
+                    earning = q.get("max_estimate", 0)
+                    total_earning += earning
+                    earnings_list.append(earning)
+                    if earning > highest_earning:
+                        highest_earning = earning
+        
+        avg_earning = total_earning / visits_completed if visits_completed > 0 else 0
+        
+        # Get ratings for this provider
+        rating_data = await db.ratings.find({"rated_user_id": user_id}).to_list(100)
+        total_reviews = len(rating_data)
+        avg_rating = sum(r.get("rating", 0) for r in rating_data) / total_reviews if total_reviews > 0 else 0
+        
         return {
-            "rating": round(random.uniform(3.5, 5.0), 1),
-            "total_reviews": random.randint(5, 100),
-            "visits_completed": visits,
-            "total_earning": visits * avg_earning,
-            "highest_earning": random.randint(10000, 50000),
-            "average_earning": avg_earning,
-            "max_range_serviced": random.randint(5, 50),
+            "rating": round(avg_rating, 1),
+            "total_reviews": total_reviews,
+            "visits_completed": visits_completed,
+            "total_earning": total_earning,
+            "highest_earning": highest_earning,
+            "average_earning": round(avg_earning),
+            "max_range_serviced": user_data.get("service_range_km", 0),
             "joining_date": joining_date
         }
 
