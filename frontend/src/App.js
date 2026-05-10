@@ -369,18 +369,16 @@ const AuthProvider = ({ children }) => {
   );
 };
 
-// Milanam Logo Component - HP Simplified Bold style
+// Milanam Logo Component - Using uploaded logo image
 const MilanamLogo = () => (
-  <span 
-    className="text-2xl text-blue-900"
+  <img 
+    src="/milanam-logo.png" 
+    alt="MILANAM"
+    className="h-6"
     style={{ 
-      fontFamily: "'Oswald', sans-serif",
-      fontWeight: 700,
-      letterSpacing: "1px"
+      filter: "brightness(0) saturate(100%) invert(13%) sepia(62%) saturate(2878%) hue-rotate(220deg) brightness(92%) contrast(95%)"
     }}
-  >
-    MILANAM
-  </span>
+  />
 );
 
 // Top Navigation Bar
