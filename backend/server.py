@@ -422,20 +422,24 @@ async def update_user(user_id: str, update_data: UserUpdate):
 
 @api_router.get("/auth/user-by-phone/{phone}")
 async def get_user_by_phone(phone: str):
-    """Get user by phone number - checks business and associate first"""
+    """Get user by phone number or email - checks business and associate first"""
+    
+    # Check if input is email or phone
+    is_email = "@" in phone
+    query = {"email": phone} if is_email else {"phone": phone}
     
     # Check if it's a business first (Partner with us)
-    business = await db.businesses.find_one({"phone": phone}, {"_id": 0})
+    business = await db.businesses.find_one(query, {"_id": 0})
     if business:
         return {"found": True, "type": "business", "data": business}
     
     # Check if it's an associate (Register as associate)
-    associate = await db.associates.find_one({"phone": phone}, {"_id": 0})
+    associate = await db.associates.find_one(query, {"_id": 0})
     if associate:
         return {"found": True, "type": "associate", "data": associate}
     
     # Check if it's a regular user/customer (Hire associate)
-    user = await db.users.find_one({"phone": phone}, {"_id": 0})
+    user = await db.users.find_one(query, {"_id": 0})
     if user:
         return {"found": True, "type": "user", "data": user}
     

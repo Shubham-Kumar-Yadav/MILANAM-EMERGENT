@@ -2351,16 +2351,16 @@ const ProfilePage = () => {
         }
       } catch (e) {
         console.error("Error fetching profile stats:", e);
-        // Set demo stats if API fails
+        // Set empty stats for new users - no dummy data
         setProfileStats({
-          rating: 4.5,
-          total_reviews: 12,
-          visits_completed: 45,
-          total_earning: 125000,
-          highest_earning: 15000,
-          average_earning: 2778,
-          max_range_serviced: 25,
-          service_requests: 8,
+          rating: 0,
+          total_reviews: 0,
+          visits_completed: 0,
+          total_earning: 0,
+          highest_earning: 0,
+          average_earning: 0,
+          max_range_serviced: 0,
+          service_requests: 0,
           joining_date: user.created_at || new Date().toISOString()
         });
       }
@@ -2376,8 +2376,8 @@ const ProfilePage = () => {
         }
       } catch (e) {
         console.error("Error fetching updates:", e);
-        // Set demo updates if API fails
-        setUpdates(getDemoUpdates(userType));
+        // Set empty updates for new users - no dummy data
+        setUpdates([]);
       }
     };
     
@@ -2385,27 +2385,6 @@ const ProfilePage = () => {
     fetchStats();
     fetchUpdates();
   }, [user, activeTab, navigate, userType, isServiceProvider, refreshKey]);
-
-  // Demo updates generator
-  const getDemoUpdates = (type) => {
-    const now = new Date();
-    if (type === "customer" || type === "user") {
-      return [
-        { id: 1, type: "accepted", title: "Service Request Accepted", message: "Suresh Yadav accepted your plumbing request", service: "Plumbing", time: new Date(now - 2 * 60 * 60 * 1000).toISOString(), read: false },
-        { id: 2, type: "message", title: "New Message", message: "You have a new message from Manoj Singh regarding your painting work", service: "Painting", time: new Date(now - 5 * 60 * 60 * 1000).toISOString(), read: false },
-        { id: 3, type: "completed", title: "Service Completed", message: "Your electrical repair has been marked as completed", service: "Electrical", time: new Date(now - 24 * 60 * 60 * 1000).toISOString(), read: true },
-        { id: 4, type: "cancelled", title: "Service Cancelled", message: "Your AC repair request was cancelled by the associate", service: "AC Repair", time: new Date(now - 48 * 60 * 60 * 1000).toISOString(), read: true },
-      ];
-    } else {
-      return [
-        { id: 1, type: "new_request", title: "New Service Request", message: "Priya Mehta requested plumbing service in your area", service: "Plumbing", time: new Date(now - 1 * 60 * 60 * 1000).toISOString(), read: false },
-        { id: 2, type: "message", title: "New Message", message: "Customer sent a message about the painting project details", service: "Painting", time: new Date(now - 3 * 60 * 60 * 1000).toISOString(), read: false },
-        { id: 3, type: "accepted", title: "Request Confirmed", message: "Customer confirmed your visit for tomorrow at 10 AM", service: "Carpentry", time: new Date(now - 6 * 60 * 60 * 1000).toISOString(), read: true },
-        { id: 4, type: "completed", title: "Payment Received", message: "Payment of ₹2,500 received for electrical work", service: "Electrical", time: new Date(now - 24 * 60 * 60 * 1000).toISOString(), read: true },
-        { id: 5, type: "cancelled", title: "Request Cancelled", message: "Customer cancelled the deep cleaning request", service: "Deep Cleaning", time: new Date(now - 72 * 60 * 60 * 1000).toISOString(), read: true },
-      ];
-    }
-  };
 
   if (!user) return null;
 
@@ -2567,11 +2546,15 @@ const ProfilePage = () => {
                     <p className="text-xs text-gray-500 mb-1">
                       {userType === "customer" ? "Rating by Associates" : "Rating by Clients"}
                     </p>
-                    <div className="flex items-center gap-2">
-                      <div className="flex">{renderStars(profileStats.rating || 0)}</div>
-                      <span className="font-bold text-yellow-700">{profileStats.rating?.toFixed(1) || "N/A"}</span>
-                      <span className="text-xs text-gray-400">({profileStats.total_reviews || 0} reviews)</span>
-                    </div>
+                    {profileStats.total_reviews > 0 ? (
+                      <div className="flex items-center gap-2">
+                        <div className="flex">{renderStars(profileStats.rating || 0)}</div>
+                        <span className="font-bold text-yellow-700">{profileStats.rating?.toFixed(1)}</span>
+                        <span className="text-xs text-gray-400">({profileStats.total_reviews} reviews)</span>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-gray-500 italic">No ratings yet</p>
+                    )}
                   </div>
 
                   {/* Customer-specific stats */}
