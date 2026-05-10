@@ -369,14 +369,14 @@ const AuthProvider = ({ children }) => {
   );
 };
 
-// Milanam Logo Component - HP Simplified style font
+// Milanam Logo Component - HP Simplified Bold style
 const MilanamLogo = () => (
   <span 
-    className="text-2xl font-semibold tracking-tight text-blue-900"
+    className="text-2xl text-blue-900"
     style={{ 
-      fontFamily: "'Barlow Condensed', 'Arial Narrow', sans-serif",
-      fontWeight: 600,
-      letterSpacing: "0.5px"
+      fontFamily: "'Oswald', sans-serif",
+      fontWeight: 700,
+      letterSpacing: "1px"
     }}
   >
     MILANAM
