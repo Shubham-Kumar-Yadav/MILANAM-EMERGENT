@@ -1271,12 +1271,15 @@ const LoginPage = () => {
         
         if (res.data.success || res.data.is_new_user) {
           // Register based on selected type
+          const isEmail = phoneOrEmail.includes("@");
+          
           if (selectedUserType === "associate") {
             // Register as associate
             const associateData = {
               name: newUserName.trim(),
-              phone: phoneOrEmail,
-              city: "Bangalore", // Default, can be updated in profile
+              phone: isEmail ? "" : phoneOrEmail,
+              email: isEmail ? phoneOrEmail : "",
+              city: "Bangalore",
               services: [],
               experience: "",
               description: ""
@@ -1289,7 +1292,8 @@ const LoginPage = () => {
             const businessData = {
               business_name: newUserName.trim(),
               owner_name: newUserName.trim(),
-              phone: phoneOrEmail,
+              phone: isEmail ? "" : phoneOrEmail,
+              email: isEmail ? phoneOrEmail : "",
               city: "Bangalore",
               category: "Other",
               description: ""
@@ -1299,9 +1303,11 @@ const LoginPage = () => {
             navigate("/profile");
           } else {
             // Register as customer
+            const isEmail = phoneOrEmail.includes("@");
             const userData = {
               name: newUserName.trim(),
-              phone: phoneOrEmail,
+              phone: isEmail ? "" : phoneOrEmail,
+              email: isEmail ? phoneOrEmail : "",
               city: "Bangalore",
               user_type: "customer"
             };

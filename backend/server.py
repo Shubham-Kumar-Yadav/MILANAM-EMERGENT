@@ -375,13 +375,17 @@ async def verify_otp(request: OTPVerifyRequest):
 @api_router.post("/auth/register", response_model=User)
 async def register_user(user_data: UserCreate):
     """Register a new user"""
-    # Check if user already exists
-    existing = await db.users.find_one(
-        {"$or": [{"phone": user_data.phone}, {"email": user_data.email}]},
-        {"_id": 0}
-    )
-    if existing:
-        raise HTTPException(status_code=400, detail="User already exists")
+    # Build query to check for existing user
+    or_conditions = []
+    if user_data.phone:
+        or_conditions.append({"phone": user_data.phone})
+    if user_data.email:
+        or_conditions.append({"email": user_data.email})
+    
+    if or_conditions:
+        existing = await db.users.find_one({"$or": or_conditions}, {"_id": 0})
+        if existing:
+            raise HTTPException(status_code=400, detail="User already exists with this phone/email")
     
     user = User(**user_data.model_dump())
     doc = user.model_dump()
