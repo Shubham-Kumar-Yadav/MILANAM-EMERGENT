@@ -30,7 +30,14 @@ Build Milanam service marketplace with:
 
 ## What's Been Implemented (March 15, 2026)
 
-### Latest Updates (May 1, 2026)
+### Latest Updates (May 10, 2026)
+
+#### AI Enquiry Assistant (May 10, 2026)
+- **AI-powered form filling**: Users can now use an AI assistant to quickly create service enquiries
+- **Natural language input**: Just describe your need in plain English (e.g., "I need a plumber urgently to fix my bathroom tap leak at Koramangala tomorrow morning")
+- **Auto-fill**: AI extracts and automatically fills: Service Type, Title, Description, Location, Date, Time, Urgency
+- **Gemini 3 Flash**: Uses cost-effective Gemini 3 Flash model for fast responses
+- **Toggle interface**: Purple "Use AI Assistant (Quick Fill)" button at top of Create Service Request modal
 
 #### ScheduledServiceCard UI Redesign (May 1, 2026)
 - **Compact Header**: Slim green gradient bar with Case ID and service type badge

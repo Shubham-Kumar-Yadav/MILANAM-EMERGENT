@@ -645,12 +645,79 @@ const CreatePostModal = ({ onClose }) => {
   });
   const [loading, setLoading] = useState(false);
   const [capturingLocation, setCapturingLocation] = useState(false);
+  
+  // AI Assistant states
+  const [showAIChat, setShowAIChat] = useState(false);
+  const [aiMessages, setAiMessages] = useState([]);
+  const [aiInput, setAiInput] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [sessionId] = useState(() => `enquiry-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
+  const chatEndRef = useRef(null);
 
   const serviceTypes = [
     "Plumbing", "Electrical", "Carpentry", "Painting", "AC Repair", 
     "Deep Cleaning", "Pest Control", "Appliance Repair", "Masonry",
     "Roofing", "Flooring", "Interior Design", "Other"
   ];
+
+  // Scroll to bottom of chat
+  useEffect(() => {
+    if (chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [aiMessages]);
+
+  // Send message to AI
+  const sendAIMessage = async () => {
+    if (!aiInput.trim() || aiLoading) return;
+    
+    const userMsg = aiInput.trim();
+    setAiInput("");
+    setAiMessages(prev => [...prev, { role: "user", content: userMsg }]);
+    setAiLoading(true);
+    
+    try {
+      const res = await axios.post(`${API}/ai-enquiry-chat`, {
+        message: userMsg,
+        session_id: sessionId,
+        current_form_data: formData
+      });
+      
+      setAiMessages(prev => [...prev, { role: "assistant", content: res.data.response }]);
+      
+      // Auto-fill extracted data
+      if (res.data.extracted_data) {
+        const extracted = res.data.extracted_data;
+        setFormData(prev => ({
+          ...prev,
+          service_type: extracted.service_type || prev.service_type,
+          title: extracted.title || prev.title,
+          description: extracted.description || prev.description,
+          location: extracted.location || prev.location,
+          preferred_date: extracted.preferred_date || prev.preferred_date,
+          preferred_time: extracted.preferred_time || prev.preferred_time,
+          urgency: extracted.urgency || prev.urgency,
+          contact_name: extracted.contact_name || prev.contact_name,
+          contact_phone: extracted.contact_phone || prev.contact_phone,
+        }));
+      }
+    } catch (err) {
+      console.error("AI chat error:", err);
+      setAiMessages(prev => [...prev, { role: "assistant", content: "Sorry, I encountered an error. Please try again or fill the form manually." }]);
+    }
+    setAiLoading(false);
+  };
+
+  // Start AI conversation
+  const startAIChat = () => {
+    setShowAIChat(true);
+    if (aiMessages.length === 0) {
+      setAiMessages([{ 
+        role: "assistant", 
+        content: "Hi! I'm your AI assistant. Tell me what service you need and I'll help fill out the form quickly. For example, you can say: \"I need a plumber to fix my leaking kitchen tap tomorrow morning. It's urgent.\""
+      }]);
+    }
+  };
 
   const handleCaptureLocation = () => {
     if (!navigator.geolocation) {
@@ -718,6 +785,81 @@ const CreatePostModal = ({ onClose }) => {
             <X className="w-6 h-6" />
           </button>
         </div>
+        
+        {/* AI Assistant Toggle */}
+        <div className="px-6 pt-4">
+          <button
+            type="button"
+            onClick={() => showAIChat ? setShowAIChat(false) : startAIChat()}
+            className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-medium transition-all ${
+              showAIChat 
+                ? "bg-purple-600 text-white" 
+                : "bg-gradient-to-r from-purple-500 to-indigo-500 text-white hover:from-purple-600 hover:to-indigo-600 shadow-lg"
+            }`}
+            data-testid="ai-assistant-toggle"
+          >
+            <MessageCircle className="w-5 h-5" />
+            {showAIChat ? "Hide AI Assistant" : "Use AI Assistant (Quick Fill)"}
+          </button>
+        </div>
+
+        {/* AI Chat Panel */}
+        {showAIChat && (
+          <div className="mx-6 mt-3 border-2 border-purple-200 rounded-xl overflow-hidden bg-white">
+            <div className="bg-purple-50 px-4 py-2 border-b border-purple-200">
+              <p className="text-xs text-purple-700 font-medium">AI Assistant - Just describe what you need!</p>
+            </div>
+            
+            {/* Chat Messages */}
+            <div className="h-48 overflow-y-auto p-3 space-y-2">
+              {aiMessages.map((msg, idx) => (
+                <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
+                    msg.role === "user" 
+                      ? "bg-purple-600 text-white" 
+                      : "bg-gray-100 text-gray-800"
+                  }`}>
+                    {msg.content}
+                  </div>
+                </div>
+              ))}
+              {aiLoading && (
+                <div className="flex justify-start">
+                  <div className="bg-gray-100 rounded-lg px-3 py-2">
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"></div>
+                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: "0.1s"}}></div>
+                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: "0.2s"}}></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+            
+            {/* Chat Input */}
+            <div className="p-2 border-t border-purple-200 flex gap-2">
+              <input
+                type="text"
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                onKeyPress={(e) => e.key === "Enter" && sendAIMessage()}
+                placeholder="Describe your service need..."
+                className="flex-1 px-3 py-2 text-sm border border-purple-200 rounded-lg focus:outline-none focus:border-purple-400"
+                data-testid="ai-chat-input"
+              />
+              <button
+                type="button"
+                onClick={sendAIMessage}
+                disabled={aiLoading || !aiInput.trim()}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
+                data-testid="ai-send-button"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
         
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Service Type */}

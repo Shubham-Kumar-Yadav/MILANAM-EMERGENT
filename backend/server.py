@@ -1346,6 +1346,88 @@ async def seed_demo_data():
 async def root():
     return {"message": "Milanam API is running"}
 
+# ============== AI Enquiry Assistant ==============
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+
+class AIEnquiryMessage(BaseModel):
+    message: str
+    session_id: str
+    current_form_data: Optional[dict] = None
+
+ENQUIRY_SYSTEM_PROMPT = """You are a friendly AI assistant for Milanam, helping users create service enquiries quickly through conversation.
+
+Your job is to collect the following information through natural conversation:
+1. Service Type (Plumbing, Electrical, Carpentry, Painting, Deep Cleaning, AC Repair, Appliance Repair, Construction, Other)
+2. Title (brief description of the work needed)
+3. Description (detailed explanation of the issue/work)
+4. Location/Address (where the service is needed)
+5. Preferred Date (when they want the service)
+6. Preferred Time (morning 8-12, afternoon 12-4, evening 4-8, or flexible)
+7. Urgency (urgent, normal, or flexible)
+8. Contact Name
+9. Contact Phone
+
+Guidelines:
+- Be conversational and friendly
+- Ask one or two questions at a time, not all at once
+- If user provides multiple details in one message, acknowledge all of them
+- When you have enough information for a field, extract it
+- After each response, output a JSON block with extracted data in this exact format:
+
+```json
+{"extracted": {"service_type": "value or null", "title": "value or null", "description": "value or null", "location": "value or null", "preferred_date": "YYYY-MM-DD or null", "preferred_time": "morning/afternoon/evening/flexible or null", "urgency": "urgent/normal/flexible or null", "contact_name": "value or null", "contact_phone": "value or null"}}
+```
+
+Only include fields that have been mentioned. Use null for fields not yet provided.
+When all required fields (service_type, title, description, location) are collected, say "Great! I've collected all the details. Click 'Fill Form' to populate the fields!"
+"""
+
+@api_router.post("/ai-enquiry-chat")
+async def ai_enquiry_chat(data: AIEnquiryMessage):
+    try:
+        api_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not api_key:
+            raise HTTPException(status_code=500, detail="AI service not configured")
+        
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=data.session_id,
+            system_message=ENQUIRY_SYSTEM_PROMPT
+        ).with_model("gemini", "gemini-3-flash-preview")
+        
+        # Include current form state in the message for context
+        context_msg = data.message
+        if data.current_form_data:
+            filled = {k: v for k, v in data.current_form_data.items() if v}
+            if filled:
+                context_msg += f"\n\n[Current form has: {filled}]"
+        
+        user_message = UserMessage(text=context_msg)
+        response = await chat.send_message(user_message)
+        
+        # Extract JSON data from response
+        extracted_data = {}
+        import re
+        json_match = re.search(r'```json\s*(\{.*?\})\s*```', response, re.DOTALL)
+        if json_match:
+            try:
+                import json
+                parsed = json.loads(json_match.group(1))
+                extracted_data = parsed.get('extracted', {})
+            except:
+                pass
+        
+        # Clean the response text (remove JSON block for display)
+        clean_response = re.sub(r'```json\s*\{.*?\}\s*```', '', response, flags=re.DOTALL).strip()
+        
+        return {
+            "response": clean_response,
+            "extracted_data": extracted_data
+        }
+    except Exception as e:
+        logger.error(f"AI chat error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"AI service error: {str(e)}")
+
 # Include the router
 app.include_router(api_router)
 
