@@ -7,6 +7,13 @@ import { Home, Plus, User, Menu, ArrowLeft, X, MapPin, Phone, Mail, Building2, B
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Dynamic Page Title Hook
+const usePageTitle = (title) => {
+  useEffect(() => {
+    document.title = title ? `${title} | Milanam` : "Milanam - Find. Hire. Done.";
+  }, [title]);
+};
+
 // File Upload Component (Demo UI)
 const FileUploadField = ({ label, value, onChange, accept = "image/*,.pdf", placeholder = "Or paste URL here" }) => {
   const fileInputRef = useRef(null);
@@ -931,6 +938,7 @@ const CreatePostModal = ({ onClose }) => {
 
 // Login Page
 const LoginPage = () => {
+  usePageTitle("Login");
   const navigate = useNavigate();
   const { login } = useAuth();
   const [step, setStep] = useState("select-type"); // select-type, phone, otp
@@ -1321,6 +1329,7 @@ const TESTIMONIALS = [
 
 // Home Page
 const HomePage = () => {
+  usePageTitle(null); // Shows default "Milanam - Find. Hire. Done."
   const [selectedCity, setSelectedCity] = useState("");
   const [stats, setStats] = useState({ businesses: 127, associates: 284, customers: 1520 });
   const [posts, setPosts] = useState([]);
@@ -2038,6 +2047,7 @@ const CompleteVisitModal = ({ post, acceptedQuote, formatCurrency, onClose, onCo
 
 // Profile Page
 const ProfilePage = () => {
+  usePageTitle("My Profile");
   const { user, userType, updateUser } = useAuth();
   const [activeTab, setActiveTab] = useState("sub-home");
   const [posts, setPosts] = useState([]);
@@ -3830,6 +3840,7 @@ const EditProfileModal = ({ user, userType, onClose, onUpdate }) => {
 
 // Register Associate Page
 const RegisterAssociatePage = () => {
+  usePageTitle("Register as Associate");
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -4007,6 +4018,7 @@ const RegisterAssociatePage = () => {
 
 // Partner Page
 const PartnerPage = () => {
+  usePageTitle("Partner with Us");
   const [formData, setFormData] = useState({
     business_name: "",
     owner_name: "",
@@ -4170,6 +4182,7 @@ const PartnerPage = () => {
 
 // Contact Page
 const ContactPage = () => {
+  usePageTitle("Contact Us");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -4435,6 +4448,7 @@ const HireAssociatePage = () => {
 
 // B2B Services Page
 const B2BServicesPage = () => {
+  usePageTitle("B2B Services");
   const navigate = useNavigate();
 
   const workforceServices = [
@@ -4601,6 +4615,7 @@ const B2BServicesPage = () => {
 
 // Admin Dashboard
 const AdminDashboard = () => {
+  usePageTitle("Admin Dashboard");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
